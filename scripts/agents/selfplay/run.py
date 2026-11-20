@@ -23,7 +23,7 @@ from sts2_lite import rng
 from sts2_lite.campaign.simulator import ROOM_OF_POINT, RunOver, RunSimulator, StalledFight
 
 BIG_ROOMS = ("Elite", "Boss")
-PATHS = ("random", "score")           # who picks the path up the map (SelfPlayAgent)
+PATHS = ("random", "score", "smart")  # who picks the path up the map (SelfPlayAgent)
 ENGINE_ERROR = "engine error"         # a run's `cause` when the engine failed in a fight: not a death of the deck (value_model.Rows leaves it out)
 RUN_TIMEOUT = 900                     # seconds: a run still going after this is stuck (an endless loop in the engine), not slow; an MCTS-piloted run takes ~0.1-150 s
 
@@ -67,15 +67,21 @@ def reward_snapshot(sim : "SelfPlayRun") -> dict:
 
 class SelfPlayAgent(WalkAgent):
     """The walks' stand-in agent, except that card rewards go to the explorer and the path up the map is `path`: "random", or "score" (the live agent's
-    node-score planner, pathing.PathPlanner, without the walks: the route to the boss with the highest total node score)."""
+    node-score planner, pathing.PathPlanner, without the walks: the route to the boss with the highest total node score), or "smart" (strategy/path_eval.py)."""
     def __init__(self, explorer : Explorer, sim : "SelfPlayRun", seed : int, path : str = "random"):
         super().__init__(1.0, seed)
         self.explorer, self.sim = explorer, sim
         if path not in PATHS:
             raise ValueError(f"unknown path {path!r}: {PATHS}")
         self.planner = PathPlanner() if path == "score" else None
+        self.smart = None
+        if path == "smart":             # expectimax over the map with the strength model's fight risks (strategy/path_eval.py)
+            from agents.strategy.path_eval import SmartPlanner, load_tables
+            self.smart = SmartPlanner(load_tables())
 
     def _get_map_decision(self, decision):
+        if self.smart:
+            return self.smart.choose(decision, snapshot(self.sim.run_state))
         return self.planner.choose(decision) if self.planner else self._rng_choice(decision.options)
 
     def _get_card_reward_decision(self, decision):
