@@ -395,7 +395,9 @@ def test_the_deck_values_are_settings():
     assert won_with(config=config, status={StatusId.IMPROVEMENT: StatusInstance(StatusId.IMPROVEMENT, 1)}) == pytest.approx(base)
 
 
-def test_each_permanent_growth_of_a_deck_card_is_worth_four_hp():
+def test_each_deck_card_that_grows_has_its_own_value():
     base = won_with()
-    assert won_with(permanent_growths=3) == pytest.approx(base + 12 / 50)
-    assert won_with(config=SearchConfig().tuned(growth_hp=1.0), permanent_growths=3) == pytest.approx(base + 3 / 50)
+    assert won_with(permanent_growths={"THE_SCYTHE": 2}) == pytest.approx(base + 8 / 50)
+    assert won_with(permanent_growths={"GENETIC_ALGORITHM": 1}) == pytest.approx(base + 4 / 50)
+    assert won_with(permanent_growths={"GOOPY": 3}) == pytest.approx(base + 3 / 50)         # one HP for each Defend played
+    assert won_with(config=SearchConfig().tuned(goopy_growth_hp=2.0), permanent_growths={"GOOPY": 3}) == pytest.approx(base + 6 / 50)

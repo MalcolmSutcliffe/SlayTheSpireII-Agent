@@ -394,7 +394,7 @@ def play_genetic_algorithm(card : Card, combat : CombatSimulator, target_index=0
     _gain_block(combat, 1 + card.bonus_damage)
     card.bonus_damage += 4 if is_upgraded else 3
     if not card.generated:
-        _player(combat).permanent_growths += 1
+        _player(combat).add_growth("GENETIC_ALGORITHM")
     if card.deck_index is not None:
         _player(combat).deck_buffs[card.deck_index] = card.bonus_damage
 

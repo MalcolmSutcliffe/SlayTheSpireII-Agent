@@ -58,7 +58,9 @@ class RewardParams:
     card_removal_hp : float = 10.0          # HP a card removal is worth: each stack of Forbidden Grimoire gives one when the fight is won
     card_upgrade_hp : float = 6.0           # HP an upgrade of a random deck card is worth: each stack of Improvement (Mad Science) gives one when the fight is won
     card_reward_hp : float = 6.0            # HP an extra card reward is worth: each kill with The Hunt adds one
-    growth_hp : float = 4.0                 # HP each permanent growth of a deck card is worth: a play of The Scythe or Genetic Algorithm (the deck's version keeps the gain) or of a Goopy card
+    scythe_growth_hp : float = 4.0          # HP each play of The Scythe from the deck is worth: its deck version keeps the +5 damage
+    genetic_algorithm_growth_hp : float = 4.0   # HP each play of Genetic Algorithm from the deck is worth: its deck version keeps the +3 block
+    goopy_growth_hp : float = 1.0           # HP each play of a Goopy card from the deck is worth: its deck version keeps the +1 block
     lizard_tail_share : float = 0.5          # a Lizard Tail still unused at the end of a won fight counts this share of the max HP as HP (what it would revive the player with), so the search does not die to spend it
     loss_potion_bonus : float = 0.0         # a line that is not won and has the player alive gains this for each potion held (set from PotionParams.kept_potion_loss_bonus when gated)
     default_potion_bonus : int = 16         # the potion prices below apply only when PotionParams.gated is off

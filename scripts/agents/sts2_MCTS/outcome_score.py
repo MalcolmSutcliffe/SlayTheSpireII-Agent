@@ -20,6 +20,11 @@ def is_win(state : CombatState) -> bool:
     """The player is alive and every enemy that counts (minions do not) is dead."""
     return state.player.current_hp > 0 and all(e.is_minion or e.current_hp <= 0 for e in state.enemies)
 
+def growth_value(growths : dict, reward : RewardParams) -> float:
+    """HP the permanent growth of deck cards is worth: plays per card (state.player.permanent_growths) times that card's price."""
+    prices = {"THE_SCYTHE" : reward.scythe_growth_hp, "GENETIC_ALGORITHM" : reward.genetic_algorithm_growth_hp, "GOOPY" : reward.goopy_growth_hp}
+    return sum(prices.get(name, 0.0) * n for name, n in growths.items())
+
 def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, starting_max_hp : int, expected_total_hp : float, starting_gold : int = 0) -> float:
     """The reward of the fight as it stands in `state`. `starting_hp`, `starting_max_hp` and `expected_total_hp` describe the fight's start."""
     current_hp = state.player.current_hp
@@ -37,7 +42,7 @@ def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, 
                 hp_score += gold / reward.gold_per_hp - reward.stolen_card_hp * state.player.cards_stolen
             # what the fight leaves in the deck: cards removed (Forbidden Grimoire), upgrades (Mad Science's Improvement), extra card rewards (The Hunt)
             hp_score += (reward.card_removal_hp * state.player.status_amount(StatusId.FORBIDDEN_GRIMOIRE) + reward.card_upgrade_hp * state.player.status_amount(StatusId.IMPROVEMENT)
-                         + reward.card_reward_hp * state.player.status_amount(StatusId.THE_HUNT) + reward.growth_hp * state.player.permanent_growths)
+                         + reward.card_reward_hp * state.player.status_amount(StatusId.THE_HUNT) + growth_value(state.player.permanent_growths, reward))
             tail = state.player.relics.get(RelicId.LIZARD_TAIL)
             if tail is not None and not tail.used:
                 hp_score += reward.lizard_tail_share * state.player.max_hp

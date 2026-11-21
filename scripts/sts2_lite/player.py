@@ -49,6 +49,9 @@ class Player(Creature):
     potion_slots : int      # how many the player can carry (Entropic Brew fills the free ones)
     extra_turn_pending : bool       # Ambergris: an extra turn is taken when this one ends
 
+    def add_growth(self, card : str):
+        self.permanent_growths[card] = self.permanent_growths.get(card, 0) + 1
+
     def __init__(self):
         super().__init__()
         self.hand = []
@@ -80,7 +83,7 @@ class Player(Creature):
         self.cards_exhausted_this_turn = 0
         self.gold = 0
         self.gold_returned = 0      # gold the fight itself will hand back as a reward (a killed Fat Gremlin's Heist): not in `gold` until the fight is won
-        self.permanent_growths = 0  # plays that grew a card of the deck for good (The Scythe, Genetic Algorithm, Goopy) in this search
+        self.permanent_growths = {}  # card (THE_SCYTHE, GENETIC_ALGORITHM, GOOPY) -> plays in this search that grew its deck version for good
         self.cards_stolen = 0       # cards a Thieving Hopper took in this search, minus the ones returned by killing one that carried one
         self.potions = []
         self.potion_slots = DEFAULT_POTION_SLOTS
@@ -348,7 +351,7 @@ class Player(Creature):
         new_pl.gold = player.gold
         new_pl.gold_returned = player.gold_returned
         new_pl.cards_stolen = player.cards_stolen
-        new_pl.permanent_growths = player.permanent_growths
+        new_pl.permanent_growths = dict(player.permanent_growths)
         new_pl.binding, new_pl.bound_cards, new_pl.bound_played = player.binding, player.bound_cards, player.bound_played
         new_pl.smogged = player.smogged
         new_pl.osty = player.osty.copy() if player.osty is not None else None

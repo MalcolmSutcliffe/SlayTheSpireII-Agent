@@ -421,7 +421,7 @@ def play_the_scythe(card : Card, combat : CombatSimulator, target_index=0, is_up
     _attack(combat, 13 + card.bonus_damage, enemy_at(combat, target_index))
     card.bonus_damage += 7 if is_upgraded else 5
     if not card.generated:
-        _player(combat).permanent_growths += 1
+        _player(combat).add_growth("THE_SCYTHE")
     if card.deck_index is not None:
         _player(combat).deck_buffs[card.deck_index] = card.bonus_damage      # BuffFromPlay on the DeckVersion
 

@@ -335,4 +335,4 @@ def test_a_goopy_card_of_the_deck_counts_a_permanent_growth():
     card.generated = False
     cs = make_state([card], enemy_count=1)
     play(cs)
-    assert cs.player.permanent_growths == 1
+    assert cs.player.permanent_growths == {"GOOPY": 1}

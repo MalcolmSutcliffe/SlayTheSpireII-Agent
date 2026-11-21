@@ -664,7 +664,7 @@ def test_a_genetic_algorithm_of_the_deck_counts_a_permanent_growth_but_one_made_
     card.generated = False
     cs = state([card])
     play(cs)
-    assert cs.player.permanent_growths == 1
+    assert cs.player.permanent_growths == {"GENETIC_ALGORITHM": 1}
     cs = state([Card.create_copy(gen(CardId.GENETIC_ALGORITHM))])      # made during the fight: the deck has no version of it
     play(cs)
-    assert cs.player.permanent_growths == 0
+    assert cs.player.permanent_growths == {}

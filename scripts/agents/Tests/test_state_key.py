@@ -129,7 +129,7 @@ def _mutations():
     yield "gold", player(lambda p: setattr(p, "gold", 5))
     yield "gold_returned", player(lambda p: setattr(p, "gold_returned", 5))
     yield "cards_stolen", player(lambda p: setattr(p, "cards_stolen", 1))
-    yield "permanent_growths", player(lambda p: setattr(p, "permanent_growths", 1))
+    yield "permanent_growths", player(lambda p: setattr(p, "permanent_growths", {"GOOPY": 1}))
     yield "attacks played", player(lambda p: setattr(p, "attacks_played_this_turn", 2))
     yield "skills played", player(lambda p: setattr(p, "skills_played_this_turn", 2))
     yield "shivs played", player(lambda p: setattr(p, "shivs_played_this_turn", 1))
