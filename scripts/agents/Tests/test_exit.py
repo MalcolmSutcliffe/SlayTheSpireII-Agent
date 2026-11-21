@@ -122,24 +122,31 @@ def test_few_moves_still_only_need_the_minimum_sims():
     assert exit_check(children_visits(2, sims=DEFAULT_CONFIG.min_sims)) == "BEST"
 
 
-def _dying(end_wins, potion_wins=(0,)):
+def _dying(kills, potion_wins=(0,)):
     m = searcher((100, -0.5, 0.1))
     m._search_config = SearchConfig()
     root = m._root_node
     root.children[0].action = {"action": "end_turn"}
-    root.children[0].wins = end_wins
     for i, w in enumerate(potion_wins):
         n = sts2_DeterministicNode(root, make_state([strike()]), {"action": "use_potion", "slot": i, "potion_id": "X", "target": 0})
         n.visits, n.wins, n.total_reward = 10, w, float(w)
         root.children.append(n)
+    m._end_turn_kills = lambda move: kills
     return m
 
-def test_a_dying_end_turn_drinks_the_potion_that_won_most():
-    m = _dying(0, (1, 4, 2))
-    assert m._dying_drink({"action": "end_turn"})["slot"] == 1
+def test_an_end_turn_that_kills_drinks_the_potion_that_won_most():
+    assert _dying(True, (1, 4, 2))._dying_drink({"action": "end_turn"})["slot"] == 1
 
-def test_a_surviving_end_turn_keeps_its_potions():
-    assert _dying(60)._dying_drink({"action": "end_turn"}) is None
+def test_an_end_turn_that_survives_keeps_its_potions():
+    assert _dying(False)._dying_drink({"action": "end_turn"}) is None
 
 def test_no_potion_move_means_no_change():
-    assert _dying(0, ())._dying_drink({"action": "end_turn"}) is None
+    assert _dying(True, ())._dying_drink({"action": "end_turn"}) is None
+
+def test_end_turn_kills_reads_the_sim():
+    state = make_state([strike()])
+    state.player.current_hp = 1
+    state.enemies[0].move_id = next(iter(state.enemies[0].moves)) if getattr(state.enemies[0], "moves", None) else state.enemies[0].move_id
+    m = searcher((100, -0.5, 0.1))
+    m._root_node.state = state
+    assert m._end_turn_kills({"action": "end_turn"}) in (True, False)      # runs the enemies' turn without error
