@@ -55,6 +55,9 @@ class RewardParams:
     max_hp_scaling : float = 2.0
     gold_per_hp : float = 10.0              # gold that is worth one HP: the gold a won fight ends with (Hand of Greed, the Royalties reward, gold a Fat Gremlin carries back) counts for 1/this in HP, the gold lost (stolen by a Gremlin Merc, spent by Seal of Gold) minus it; 0 or less ignores gold
     stolen_card_hp : float = 10.0           # HP a card still held by a Thieving Hopper at the end of a won fight is worth (it escaped with it): killing the Hopper gives the card back
+    card_removal_hp : float = 10.0          # HP a card removal is worth: each stack of Forbidden Grimoire gives one when the fight is won
+    card_upgrade_hp : float = 6.0           # HP an upgrade of a random deck card is worth: each stack of Improvement (Mad Science) gives one when the fight is won
+    card_reward_hp : float = 6.0            # HP an extra card reward is worth: each kill with The Hunt adds one
     lizard_tail_share : float = 0.5          # a Lizard Tail still unused at the end of a won fight counts this share of the max HP as HP (what it would revive the player with), so the search does not die to spend it
     loss_potion_bonus : float = 0.0         # a line that is not won and has the player alive gains this for each potion held (set from PotionParams.kept_potion_loss_bonus when gated)
     default_potion_bonus : int = 16         # the potion prices below apply only when PotionParams.gated is off

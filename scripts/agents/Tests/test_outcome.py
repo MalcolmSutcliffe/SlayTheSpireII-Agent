@@ -379,3 +379,17 @@ def test_a_hopper_that_takes_a_card_adds_to_the_count():
     cs.enemies = [hopper]
     _steal_a_card(hopper, CombatSimulator(cs))
     assert cs.player.cards_stolen == 1 and hopper.status_amount(StatusId.SWIPE) == 1 and not cs.player.draw_pile
+
+
+def test_what_a_win_leaves_in_the_deck_is_priced_in_hp():
+    base = won_with()
+    stack = lambda sid, n: {sid: StatusInstance(sid, n)}
+    assert won_with(status=stack(StatusId.FORBIDDEN_GRIMOIRE, 2)) == pytest.approx(base + 20 / 50)      # two card removals
+    assert won_with(status=stack(StatusId.IMPROVEMENT, 1)) == pytest.approx(base + 6 / 50)              # one random upgrade
+    assert won_with(status=stack(StatusId.THE_HUNT, 1)) == pytest.approx(base + 6 / 50)                 # one extra card reward
+
+def test_the_deck_values_are_settings():
+    config = SearchConfig().tuned(card_removal_hp=4.0, card_upgrade_hp=0.0)
+    base = won_with(config=config)
+    assert won_with(config=config, status={StatusId.FORBIDDEN_GRIMOIRE: StatusInstance(StatusId.FORBIDDEN_GRIMOIRE, 1)}) == pytest.approx(base + 4 / 50)
+    assert won_with(config=config, status={StatusId.IMPROVEMENT: StatusInstance(StatusId.IMPROVEMENT, 1)}) == pytest.approx(base)
