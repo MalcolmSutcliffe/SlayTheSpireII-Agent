@@ -120,3 +120,26 @@ def test_more_moves_need_more_sims_before_the_search_may_exit():
 
 def test_few_moves_still_only_need_the_minimum_sims():
     assert exit_check(children_visits(2, sims=DEFAULT_CONFIG.min_sims)) == "BEST"
+
+
+def _dying(end_wins, potion_wins=(0,)):
+    m = searcher((100, -0.5, 0.1))
+    m._search_config = SearchConfig()
+    root = m._root_node
+    root.children[0].action = {"action": "end_turn"}
+    root.children[0].wins = end_wins
+    for i, w in enumerate(potion_wins):
+        n = sts2_DeterministicNode(root, make_state([strike()]), {"action": "use_potion", "slot": i, "potion_id": "X", "target": 0})
+        n.visits, n.wins, n.total_reward = 10, w, float(w)
+        root.children.append(n)
+    return m
+
+def test_a_dying_end_turn_drinks_the_potion_that_won_most():
+    m = _dying(0, (1, 4, 2))
+    assert m._dying_drink({"action": "end_turn"})["slot"] == 1
+
+def test_a_surviving_end_turn_keeps_its_potions():
+    assert _dying(60)._dying_drink({"action": "end_turn"}) is None
+
+def test_no_potion_move_means_no_change():
+    assert _dying(0, ())._dying_drink({"action": "end_turn"}) is None
