@@ -728,6 +728,8 @@ class Card:
                 _weak(combat, target, 1)
         elif enchantment == EnchantmentId.GOOPY:
             self.enchant_amount += 1                        # the amount is the card's permanent block gain + 1
+            if not self.generated:
+                player.permanent_growths += 1               # the deck's version grows too
         elif enchantment in CONSUMED_ON_PLAY and amount > 0:    # spent: the game keeps the enchantment with amount 0
             if enchantment == EnchantmentId.SWIFT:
                 player.draw_cards(amount)

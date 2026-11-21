@@ -393,6 +393,8 @@ def play_genetic_algorithm(card : Card, combat : CombatSimulator, target_index=0
     """1 Block plus what it has grown by; each play adds 3 (4), which the deck's version keeps (`card` is this play's own copy)."""
     _gain_block(combat, 1 + card.bonus_damage)
     card.bonus_damage += 4 if is_upgraded else 3
+    if not card.generated:
+        _player(combat).permanent_growths += 1
     if card.deck_index is not None:
         _player(combat).deck_buffs[card.deck_index] = card.bonus_damage
 

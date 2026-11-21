@@ -328,3 +328,11 @@ def test_glam_replays_the_card_once_and_only_once():
     cs.energy = 3
     play(cs)
     assert hps(cs) == [22]                                  # once
+
+
+def test_a_goopy_card_of_the_deck_counts_a_permanent_growth():
+    card = enchanted(defend(), E.GOOPY, 1)
+    card.generated = False
+    cs = make_state([card], enemy_count=1)
+    play(cs)
+    assert cs.player.permanent_growths == 1

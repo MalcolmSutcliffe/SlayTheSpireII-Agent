@@ -657,3 +657,14 @@ def test_rocket_punch_discount_lasts_until_it_is_played():
     assert punch.energy_cost == 1
     cs.player.restore_free_cards()
     assert next(c for c in cs.player.hand if c.card_id == CardId.ROCKET_PUNCH).energy_cost == 1
+
+
+def test_a_genetic_algorithm_of_the_deck_counts_a_permanent_growth_but_one_made_in_the_fight_does_not():
+    card = Card.create_copy(gen(CardId.GENETIC_ALGORITHM))
+    card.generated = False
+    cs = state([card])
+    play(cs)
+    assert cs.player.permanent_growths == 1
+    cs = state([Card.create_copy(gen(CardId.GENETIC_ALGORITHM))])      # made during the fight: the deck has no version of it
+    play(cs)
+    assert cs.player.permanent_growths == 0

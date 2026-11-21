@@ -393,3 +393,9 @@ def test_the_deck_values_are_settings():
     base = won_with(config=config)
     assert won_with(config=config, status={StatusId.FORBIDDEN_GRIMOIRE: StatusInstance(StatusId.FORBIDDEN_GRIMOIRE, 1)}) == pytest.approx(base + 4 / 50)
     assert won_with(config=config, status={StatusId.IMPROVEMENT: StatusInstance(StatusId.IMPROVEMENT, 1)}) == pytest.approx(base)
+
+
+def test_each_permanent_growth_of_a_deck_card_is_worth_four_hp():
+    base = won_with()
+    assert won_with(permanent_growths=3) == pytest.approx(base + 12 / 50)
+    assert won_with(config=SearchConfig().tuned(growth_hp=1.0), permanent_growths=3) == pytest.approx(base + 3 / 50)

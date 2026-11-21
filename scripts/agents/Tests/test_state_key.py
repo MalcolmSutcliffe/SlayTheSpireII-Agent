@@ -129,6 +129,7 @@ def _mutations():
     yield "gold", player(lambda p: setattr(p, "gold", 5))
     yield "gold_returned", player(lambda p: setattr(p, "gold_returned", 5))
     yield "cards_stolen", player(lambda p: setattr(p, "cards_stolen", 1))
+    yield "permanent_growths", player(lambda p: setattr(p, "permanent_growths", 1))
     yield "attacks played", player(lambda p: setattr(p, "attacks_played_this_turn", 2))
     yield "skills played", player(lambda p: setattr(p, "skills_played_this_turn", 2))
     yield "shivs played", player(lambda p: setattr(p, "shivs_played_this_turn", 1))
@@ -184,7 +185,7 @@ def test_accounting_counters_are_ignored():
 KEYED_OR_IGNORED = {
     "Player": {"block", "current_hp", "max_hp", "status", "hand", "draw_pile", "discard_pile", "exhaust_pile", "relics", "known_top",
                "inferno_plays", "cards_played_total", "crimson_mantle_plays", "attacks_played_this_turn", "skills_played_this_turn", "shivs_played_this_turn", "discards_this_turn", "stars", "stars_spent_this_turn", "stars_gained_this_turn", "cards_generated", "nightmares", "plays_started_this_turn",
-               "returning", "card_blocks_this_turn", "cards_exhausted_this_turn", "gold", "gold_returned", "cards_stolen", "has_been_attacked_this_turn",
+               "returning", "card_blocks_this_turn", "cards_exhausted_this_turn", "gold", "gold_returned", "cards_stolen", "permanent_growths", "has_been_attacked_this_turn",
                "lost_hp_this_turn", "hp_loss_events", "hp_lost_log", "is_minion", "binding", "bound_cards", "bound_played", "smogged",
                "potions", "extra_turn_pending", "osty", "osty_attacks_this_turn", "extra_draws_this_turn", "doom_applied_this_turn", "ethereal_plays", "deck_buffs",
                "orbs", "orb_slots", "lightning_channeled", "energy_spent_this_turn", "series_this_turn", "statuses_drawn_this_turn", "zero_cost_attacks_this_turn",

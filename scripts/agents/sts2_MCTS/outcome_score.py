@@ -37,7 +37,7 @@ def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, 
                 hp_score += gold / reward.gold_per_hp - reward.stolen_card_hp * state.player.cards_stolen
             # what the fight leaves in the deck: cards removed (Forbidden Grimoire), upgrades (Mad Science's Improvement), extra card rewards (The Hunt)
             hp_score += (reward.card_removal_hp * state.player.status_amount(StatusId.FORBIDDEN_GRIMOIRE) + reward.card_upgrade_hp * state.player.status_amount(StatusId.IMPROVEMENT)
-                         + reward.card_reward_hp * state.player.status_amount(StatusId.THE_HUNT))
+                         + reward.card_reward_hp * state.player.status_amount(StatusId.THE_HUNT) + reward.growth_hp * state.player.permanent_growths)
             tail = state.player.relics.get(RelicId.LIZARD_TAIL)
             if tail is not None and not tail.used:
                 hp_score += reward.lizard_tail_share * state.player.max_hp
