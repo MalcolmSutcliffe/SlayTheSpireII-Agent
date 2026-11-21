@@ -285,3 +285,13 @@ def test_bash_is_played_first_when_it_is_the_sure_kill(seed):
     rng.seed(seed)
     action, _ = sts2_MCTS().monte_carlo_tree_search(cs, config)
     assert play_of(cs, action) == CardId.BASH
+
+
+def test_orders_the_replays_cannot_tell_apart_go_to_the_one_with_the_most_damage_dealt():
+    tie = [0.0] * 50
+    tree = order_module.Replay([("a",)], False, enemy_hp=45)
+    other = order_module.Replay([("b",)], False, enemy_hp=33, diffs=[0.00001, -0.00001] * 25)       # not significantly different: the fight is won either way
+    worse = order_module.Replay([("c",)], False, enemy_hp=10, diffs=[-0.5] * 50)                     # clearly worse: never chosen for its damage
+    tree.diffs = tie
+    assert order_module.OrderCheck._choose([tree, other, worse]) is other
+    assert order_module.OrderCheck._choose([tree, worse]) is tree

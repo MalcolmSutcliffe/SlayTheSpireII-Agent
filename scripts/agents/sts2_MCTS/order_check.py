@@ -46,6 +46,7 @@ class Replay:
     moves : list
     draws_first : bool
     first : dict | None = None          # the action that starts it
+    enemy_hp : int | None = None        # the enemy HP left after it (a draw-first replay: unknown)
     diffs : list = field(default_factory=list)      # its outcome minus the tree's line's, one per scenario
     gain : float = 0.0
     se : float = 0.0
@@ -59,6 +60,7 @@ class OrderCheck:
         self.root = mcts._root_node.state
         self.steps = 0                          # sim steps spent listing the orderings
         self.found : dict[tuple, list[tuple]] = {}      # end state -> the move ids that lead there (the tree's order first)
+        self.enemy_hp : dict[tuple, int] = {}           # the move ids of an order -> the enemy HP left after it
         self.memo = set()
         self.rollouts = None                    # the processes the scenarios are replayed on, while the check runs
 
@@ -143,7 +145,9 @@ class OrderCheck:
     def _finish(self, state : CombatState, moves : list):
         if self.tail is not None and self.mcts._find_move(CombatSimulator(state), self.tail) is None:
             return
-        self.found.setdefault(state_key(state), moves)
+        if state_key(state) not in self.found:
+            self.found[state_key(state)] = moves
+            self.enemy_hp[tuple(moves)] = sum(max(0, e.current_hp) for e in state.enemies if not e.is_minion)
 
     def _explore(self, state : CombatState, remaining : tuple, moves : list):
         if self.steps > ORDER_MAX_STEPS or len(self.found) > ORDER_MAX_STATES:
@@ -167,7 +171,7 @@ class OrderCheck:
     def _replays(self, orders : list[list[tuple]]) -> list[Replay]:
         """Each order, then each order with the draw first, then the draw alone and the rest left to the policy."""
         tail_move = [self.tail] if self.tail is not None else []
-        replays = [Replay(o + tail_move, False) for o in orders]
+        replays = [Replay(o + tail_move, False, enemy_hp=self.enemy_hp.get(tuple(o))) for o in orders]
         if self.can_draw_first and self.mcts._find_move(CombatSimulator(self.root), self.tail) is not None:
             replays += [Replay(tail_move + o, True) for o in orders]
             replays.append(Replay(tail_move, True))
@@ -243,4 +247,17 @@ class OrderCheck:
             gap, se = spread([a - b for a, b in zip(r.diffs, best.diffs)])
             if gap >= -min(TIE_MARGIN, PAIRED_Z * se):
                 tied.append(r)
-        return max(tied, key=lambda r: r.gain) if tied else best
+        if tied:
+            return max(tied, key=lambda r: r.gain)
+        # orders the replays cannot tell apart: the one that has dealt the most damage by the end of the turn (a Power that pays out
+        # on every block played before the blocks, say). The score barely sees it: the fight is won either way.
+        level = []
+        for r in replays:
+            if r.enemy_hp is None:
+                continue
+            gap, se = spread([a - b for a, b in zip(r.diffs, best.diffs)])
+            if gap >= -min(TIE_MARGIN, PAIRED_Z * se):
+                level.append(r)
+        if best.enemy_hp is not None:
+            level.append(best)
+        return min(level, key=lambda r: r.enemy_hp) if level else best
