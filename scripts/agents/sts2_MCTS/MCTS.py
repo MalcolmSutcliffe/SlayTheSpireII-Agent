@@ -74,6 +74,7 @@ class sts2_MCTS:
     _expected_total_hp : int
     _starting_hp : int
     _starting_max_hp : int
+    _starting_gold : int = 0
     _search_config : SearchConfig = DEFAULT_CONFIG      # the config of the search in progress (the defaults before the first)
     _num_sims: int = 0
     _info_cap : float = 0.0      # largest information bonus, in reward units
@@ -120,6 +121,7 @@ class sts2_MCTS:
             self._expected_total_hp = self._calculate_expected_total_hp(combat_state)
             self._starting_hp = combat_state.player.current_hp
             self._starting_max_hp = combat_state.player.max_hp
+            self._starting_gold = combat_state.player.gold
             self._reward_lo, self._reward_hi = math.inf, -math.inf
         self._tree_potions = self._potions_on
 
@@ -578,7 +580,7 @@ class sts2_MCTS:
 
     def _rate_outcome(self, combat_state : CombatState) -> float:
         """See outcome_score.py."""
-        return outcome_score.rate_outcome(combat_state, self._reward_params(), self._starting_hp, self._starting_max_hp, self._expected_total_hp)
+        return outcome_score.rate_outcome(combat_state, self._reward_params(), self._starting_hp, self._starting_max_hp, self._expected_total_hp, self._starting_gold)
 
     def _enemy_progress_left(self, combat_state : CombatState) -> float:
         return outcome_score.enemy_progress_left(combat_state, self._expected_total_hp)

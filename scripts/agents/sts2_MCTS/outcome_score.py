@@ -20,7 +20,7 @@ def is_win(state : CombatState) -> bool:
     """The player is alive and every enemy that counts (minions do not) is dead."""
     return state.player.current_hp > 0 and all(e.is_minion or e.current_hp <= 0 for e in state.enemies)
 
-def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, starting_max_hp : int, expected_total_hp : float) -> float:
+def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, starting_max_hp : int, expected_total_hp : float, starting_gold : int = 0) -> float:
     """The reward of the fight as it stands in `state`. `starting_hp`, `starting_max_hp` and `expected_total_hp` describe the fight's start."""
     current_hp = state.player.current_hp
     num_turns = state.turn_number
@@ -32,6 +32,9 @@ def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, 
         if not state.final_fight:        # in the last fight a kept potion is of no use later: drinking one costs nothing
             hp_score += sum(reward.potion_bonus.get(p.potion_id, reward.default_potion_bonus) for p in state.player.potions)
             hp_score += reward.max_hp_scaling * max_hp_delta
+            if reward.gold_per_hp > 0:      # gold kept, won back or earned (Royalties pays when the fight is won) against what was stolen or spent; a card a Hopper carried off is gone
+                gold = state.player.gold + state.player.gold_returned + state.player.status_amount(StatusId.ROYALTIES) - starting_gold
+                hp_score += gold / reward.gold_per_hp - reward.stolen_card_hp * state.player.cards_stolen
             tail = state.player.relics.get(RelicId.LIZARD_TAIL)
             if tail is not None and not tail.used:
                 hp_score += reward.lizard_tail_share * state.player.max_hp

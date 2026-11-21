@@ -79,6 +79,8 @@ class Player(Creature):
         self.block_play_gains = 0         # gains made by that play
         self.cards_exhausted_this_turn = 0
         self.gold = 0
+        self.gold_returned = 0      # gold the fight itself will hand back as a reward (a killed Fat Gremlin's Heist): not in `gold` until the fight is won
+        self.cards_stolen = 0       # cards a Thieving Hopper took in this search, minus the ones returned by killing one that carried one
         self.potions = []
         self.potion_slots = DEFAULT_POTION_SLOTS
         self.extra_turn_pending = False
@@ -343,6 +345,8 @@ class Player(Creature):
         new_pl.returning = list(player.returning)
         new_pl.card_blocks_this_turn = player.card_blocks_this_turn
         new_pl.gold = player.gold
+        new_pl.gold_returned = player.gold_returned
+        new_pl.cards_stolen = player.cards_stolen
         new_pl.binding, new_pl.bound_cards, new_pl.bound_played = player.binding, player.bound_cards, player.bound_played
         new_pl.smogged = player.smogged
         new_pl.osty = player.osty.copy() if player.osty is not None else None

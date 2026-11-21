@@ -324,3 +324,58 @@ def test_killing_an_axebot_that_comes_back_is_progress_not_a_worse_state():
     assert progress(wounded, root=start) == pytest.approx((20 + 164) / 246)
     assert progress(killed, root=start) < progress(wounded, root=start)      # less of the fight left
     assert rate(killed, root=start) > rate(start, root=start)
+
+
+# ---------------------------------------------------------------- gold and stolen cards
+def won_with(starting_gold=0, config=None, **player):
+    """The score of a win at 50/50 HP in 3 turns, for a fight that began with `starting_gold`; `player` sets attributes of the player at the end."""
+    cs = make_state([])
+    cs.enemies[0].current_hp = 0
+    cs.player.current_hp, cs.player.max_hp, cs.turn_number = 50, 50, 3
+    for name, value in player.items():
+        setattr(cs.player, name, value)
+    mcts = primed(cs, new_mcts(config), starting_hp=50)
+    mcts._starting_max_hp, mcts._starting_gold = 50, starting_gold
+    return mcts._rate_outcome(cs)
+
+def test_gold_is_priced_in_hp_at_ten_gold_to_the_point():
+    base = won_with()
+    assert won_with(gold=30) == pytest.approx(base + 3 / 50)           # 30 gold are 3 HP, as a share of the 50 HP the fight began with
+    assert won_with(starting_gold=100, gold=70) == pytest.approx(base - 3 / 50)      # Seal of Gold or a Gremlin Merc took 30
+
+def test_the_gold_value_is_a_setting():
+    base = won_with(config=SearchConfig().tuned(gold_per_hp=5.0))
+    assert won_with(config=SearchConfig().tuned(gold_per_hp=5.0), gold=30) == pytest.approx(base + 6 / 50)
+    off = won_with(config=SearchConfig().tuned(gold_per_hp=0.0))
+    assert won_with(config=SearchConfig().tuned(gold_per_hp=0.0), gold=999) == off      # 0 switches gold off
+
+def test_gold_handed_back_as_a_reward_and_royalties_count_when_the_fight_is_won():
+    base = won_with()
+    assert won_with(gold_returned=40) == pytest.approx(base + 4 / 50)
+    cs_status = {StatusId.ROYALTIES: StatusInstance(StatusId.ROYALTIES, 30)}
+    assert won_with(status=cs_status) == pytest.approx(base + 3 / 50)
+
+def test_a_card_the_hopper_got_away_with_costs_ten_hp():
+    base = won_with()
+    assert won_with(cards_stolen=1) == pytest.approx(base - 10 / 50)
+    assert won_with(cards_stolen=-1) == pytest.approx(base + 10 / 50)       # one it was carrying from before the search, taken back
+    assert won_with(config=SearchConfig().tuned(stolen_card_hp=4.0), cards_stolen=1) == pytest.approx(won_with(config=SearchConfig().tuned(stolen_card_hp=4.0)) - 4 / 50)
+
+def test_killing_a_gremlin_with_the_heist_and_a_hopper_with_the_swipe_gives_them_back():
+    cs = make_state([])
+    thief = enemy(0, 30, "FAT_GREMLIN_0")
+    thief.status = {StatusId.HEIST: StatusInstance(StatusId.HEIST, 40)}
+    hopper = enemy(0, 30, "THIEVING_HOPPER_0")
+    hopper.status = {StatusId.SWIPE: StatusInstance(StatusId.SWIPE, 1)}
+    cs.enemies = [thief, hopper]
+    CombatSimulator(cs).resolve_deaths()
+    assert cs.player.gold_returned == 40 and cs.player.cards_stolen == -1
+
+def test_a_hopper_that_takes_a_card_adds_to_the_count():
+    from sts2_lite.enemy_moves.act2_hive import _steal_a_card
+    cs = make_state([])
+    cs.player.draw_pile, cs.player.discard_pile = [strike()], []
+    hopper = enemy(30, 30, "THIEVING_HOPPER_0")
+    cs.enemies = [hopper]
+    _steal_a_card(hopper, CombatSimulator(cs))
+    assert cs.player.cards_stolen == 1 and hopper.status_amount(StatusId.SWIPE) == 1 and not cs.player.draw_pile

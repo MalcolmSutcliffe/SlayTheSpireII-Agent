@@ -456,6 +456,14 @@ def _strangle_on_player_turn_ended(combat : CombatSimulator, owner : Creature, a
 def _rebound_on_player_turn_ended(combat : CombatSimulator, owner : Creature, amount : int):
     owner.status.pop(StatusId.REBOUND, None)         # Rebound does not last between turns
 
+def _heist_on_death(combat : CombatSimulator, owner : Creature, amount : int):
+    # HeistPower.BeforeDeath: the gold the gremlin carried is added to the fight's rewards
+    combat.combat_state.player.gold_returned += amount
+
+def _swipe_on_death(combat : CombatSimulator, owner : Creature, amount : int):
+    # SwipePower.BeforeDeath: the stolen card is back in the deck (and offered as a reward)
+    combat.combat_state.player.cards_stolen -= 1
+
 def _surprise_on_death(combat : CombatSimulator, owner : Creature, amount : int):
     # SurprisePower.AfterDeath: the merc's gremlins step out, and the Fat one carries off the gold the merc took
     from sts2_lite.enemy import Enemy
@@ -1148,6 +1156,8 @@ STATUS_HANDLERS : dict[tuple[StatusId, HookType], Callable] = HandlerTable({
     (StatusId.STRANGLE, HookType.PLAYER_TURN_ENDED) : _strangle_on_player_turn_ended,
     (StatusId.REBOUND, HookType.PLAYER_TURN_ENDED) : _rebound_on_player_turn_ended,
     (StatusId.SURPRISE, HookType.DEATH) : _surprise_on_death,
+    (StatusId.HEIST, HookType.DEATH) : _heist_on_death,
+    (StatusId.SWIPE, HookType.DEATH) : _swipe_on_death,
     (StatusId.RAVENOUS, HookType.CREATURE_KILLED) : _ravenous_on_creature_killed,
     (StatusId.HARDENED_SHELL, HookType.BEFORE_PLAYER_TURN) : _hardened_shell_on_side_turn_start,
     (StatusId.HARDENED_SHELL, HookType.ENEMY_TURN_START) : _hardened_shell_on_side_turn_start,

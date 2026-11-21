@@ -189,6 +189,7 @@ def _steal_a_card(enemy, combat):
     else:
         player.discard_pile = [c for c in player.discard_pile if c is not card]
     enemy.apply_status(StatusId.SWIPE, 1)
+    player.cards_stolen += 1
 
 
 
