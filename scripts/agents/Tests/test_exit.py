@@ -45,9 +45,15 @@ def test_backpropagate_adds_the_squared_reward_up_the_tree():
 def test_no_exit_before_the_minimum_sims():
     assert not exit_check(searcher((200, 0.9, 0.1), (100, 0.1, 0.1), sims=DEFAULT_CONFIG.min_sims - 1))
 
-def test_no_exit_while_a_compared_child_has_few_visits():
-    assert not exit_check(searcher((200, 0.9, 0.1), (30, 0.1, 0.1)))
+def test_no_exit_while_the_leader_has_few_visits():
     assert not exit_check(searcher((30, 0.9, 0.1), (20, 0.1, 0.1)))
+
+def test_a_rival_given_up_on_far_behind_does_not_block_the_exit():
+    assert exit_check(searcher((2000, 0.9, 0.2), (7, 0.3, 0.2), (1, 0.0, 0.0)))
+
+def test_a_rival_with_few_visits_that_is_close_keeps_searching():
+    assert not exit_check(searcher((200, 0.9, 0.3), (5, 0.8, 0.3)))
+    assert not exit_check(searcher((200, 0.9, 0.1), (5, 0.1, 0.1), (0, 0.0, 0.0)))
 
 def test_a_single_child_exits_at_once():
     assert exit_check(searcher((50, 0.5, 0.3)))
