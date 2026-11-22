@@ -171,7 +171,10 @@ class sts2_MCTS:
         if dying is not None:
             move = dying
 
+        plan = self._planned_choices(move)
+
         stats = { 
+            "plan" : plan,
             "dying_drink" : dying is not None,
             "plain_check" : None if plain_check is None else {k: v for k, v in plain_check.items() if k != "action"},
             "children": [{"action": c.action, "visits": c.visits, "q": c.total_reward / c.visits if c.visits else math.nan} for c in self._root_node.children],
@@ -199,6 +202,36 @@ class sts2_MCTS:
             return None
         best = max(potions, key=lambda c: (c.wins / c.visits if c.visits else 0.0, c.total_reward / c.visits if c.visits else -math.inf))
         return best.action
+
+    def _planned_choices(self, move : dict) -> list[dict]:
+        """The cards the search picks when `move` asks for some (the discard of Survivor, True Grit's exhaust), in order: [{"pile", "id",
+        "upgraded"}]. The game's selector follows this instead of taking the first options. Empty when the move asks for nothing or the tree
+        did not look past it; a pick that comes after a random play (a draw) is not planned."""
+        keys = ("action", "card_index", "target", "slot")
+        child = next((c for c in self._root_node.children if c.action is not None and all(c.action.get(k) == move.get(k) for k in keys)), None)
+        if child is None or move.get("action") not in ("play_card", "use_potion"):
+            return []
+        saved = rng.getstate()
+        plan = []
+        try:
+            line, _ = self._principal_line(child)
+            c = CombatSimulator(CombatState.deepcopy(self._root_node.state))
+            c.perform_action(move)
+            for move_id in line[1:]:
+                if not (move_id[0] == "choose_card" or (move_id[0] == "action" and json.loads(move_id[1]).get("action") in ("choose_card", "confirm_choice"))):
+                    break
+                action = self._find_move(c, move_id)
+                if action is None:
+                    break
+                if action["action"] == "choose_card":
+                    card = c._pile(action["pile"])[action["card_index"]]
+                    plan.append({"pile" : action["pile"], "id" : card.card_id.name, "upgraded" : bool(card.is_upgraded)})
+                c.perform_action(action)
+        except Exception:       # a plan is a refinement: without it the selector takes the first options
+            plan = []
+        finally:
+            rng.setstate(saved)
+        return plan
 
     def _end_turn_kills(self, move : dict) -> bool:
         """The player is dead after `move` (end turn) is played from the root state."""
