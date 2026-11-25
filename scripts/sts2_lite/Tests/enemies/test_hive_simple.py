@@ -527,3 +527,35 @@ def test_a_tunneler_stunned_by_thorns_during_its_own_attack_finishes_the_move():
     assert tunneler.move_id == "STUNNED" and tunneler.after_stun == "BITE" and StatusId.BURROWED not in tunneler.status
     turn(cs)            # the stunned turn does nothing, then it bites
     assert tunneler.move_id == "BITE"
+
+
+def test_ovicopter_eggs_take_the_last_free_slots():
+    cs = at("OVICOPTER", "LAY_EGGS")
+    from sts2_lite.enemy import Enemy
+    ov = cs.enemies[0]
+    ov.slot_name = "ovicopter"
+    hatchlings = []
+    for slot in ("egg2", "egg4"):
+        h = Enemy.spawn("TOUGH_EGG", 0, cs.ascension)
+        h.enemy_id, h.slot_name = "HATCHLING_0", slot
+        hatchlings.append(h)
+    cs.enemies[:] = [hatchlings[0], hatchlings[1], ov]
+    turn(cs)
+    assert [e.slot_name for e in cs.enemies] == ["egg1", "egg2", "egg3", "egg4", "egg5", "ovicopter"]
+    assert [e.enemy_id for e in cs.enemies if e.enemy_id.startswith("TOUGH_EGG")] == ["TOUGH_EGG_0", "TOUGH_EGG_1", "TOUGH_EGG_2"]
+
+
+def test_eggs_the_sim_laid_keep_their_slots_when_the_game_numbers_them():
+    from sts2_lite.combat import CombatState
+    cs = at("OVICOPTER", "LAY_EGGS")
+    turn(cs)
+    before = [e.slot_name for e in cs.enemies]
+    assert before[:3] == ["egg3", "egg4", "egg5"]
+    fresh = CombatState.deepcopy(cs)
+    for i, e in enumerate(fresh.enemies):
+        e.slot_name, e.combat_id = None, 10 + i         # the game's state names no slots
+    previous = CombatState.deepcopy(cs)
+    for e, f in zip(previous.enemies, fresh.enemies):
+        e.combat_id = None if e.enemy_id.startswith("TOUGH_EGG") else f.combat_id      # only the eggs are new to the game's numbering
+    fresh.carry_enemy_slots(previous)
+    assert [e.slot_name for e in fresh.enemies if e.enemy_id.startswith("TOUGH_EGG")] == [n for e, n in zip(cs.enemies, before) if e.enemy_id.startswith("TOUGH_EGG")]

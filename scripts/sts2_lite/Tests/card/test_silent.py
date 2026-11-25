@@ -353,3 +353,11 @@ def test_sly_card_is_not_played_at_end_of_turn_discard():
     cs = one_enemy([gen(CardId.FLICK_FLACK)])
     CombatSimulator(cs).end_turn()
     assert cs.enemies[0].current_hp == 100
+
+
+def test_precise_cut_adds_strength_before_the_total_is_floored():
+    from sts2_lite.Tests.card.test_card import make_state
+    cs = make_state([Card.create_generated(CardId.PRECISE_CUT)] + [Card.create_generated(CardId.DEFEND_SILENT) for _ in range(7)], enemy_count=1, enemy_hp=100)
+    cs.player.apply_status(StatusId.STRENGTH, 1)
+    CombatSimulator(cs).play_card(0, 0)
+    assert cs.enemies[0].current_hp == 100          # 13 - 14 + 1 = 0

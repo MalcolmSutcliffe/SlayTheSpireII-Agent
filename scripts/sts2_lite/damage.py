@@ -93,12 +93,12 @@ def bases_from_displayed(displayed : int, attacker : Creature, target : Creature
     limit = 2 * displayed + abs(attacker.status_amount(StatusId.STRENGTH)) + 10
     return {base for base in range(limit + 1) if modify_damage(base, attacker, target) == displayed}
 
-def base_from_displayed(displayed : int, attacker : Creature, target : Creature) -> int:
+def base_from_displayed(displayed : int, attacker : Creature, target : Creature, card : Card | None = None) -> int:
     """Base damage that modify_damage turns into `displayed`.
     Truncation can map several bases to one value (only when the net multiplier
     is below 1); the largest is returned. Falls back to `displayed` if none match."""
     limit = 2 * displayed + abs(attacker.status_amount(StatusId.STRENGTH)) + 10
     for base in range(limit, -1, -1):
-        if modify_damage(base, attacker, target) == displayed:
+        if modify_damage(base, attacker, target, card) == displayed:       # `card`: what a relic adds for this card (Miniature Cannon) is in the print too
             return base
     return displayed

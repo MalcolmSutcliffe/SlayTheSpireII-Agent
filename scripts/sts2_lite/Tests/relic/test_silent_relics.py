@@ -120,3 +120,11 @@ def test_a_missed_play_does_not_erase_rainbow_ring_types_the_bridge_reports():
     cs.carry_turn_counters(previous)
     play(cs)
     assert cs.player.status_amount(StatusId.STRENGTH) == 1 and cs.player.status_amount(StatusId.DEXTERITY) == 1
+
+def test_diamond_diadem_still_shows_blur_on_the_first_turn():
+    cs = open_fight("DIAMOND_DIADEM")      # the relic applies Blur after BlurPower's own turn-start Decrement, so turn 1 still has it
+    assert cs.player.block == 20 and cs.player.status[StatusId.BLUR].amount == 1
+
+def test_pumpkin_candle_gives_an_energy_while_it_has_fights_left():
+    assert Opening([{"id": "PUMPKIN_CANDLE", "counter": 5}], "monster").energy_bonus() == 1
+    assert Opening([{"id": "PUMPKIN_CANDLE", "counter": 0}], "monster").energy_bonus() == 0

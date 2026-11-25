@@ -178,6 +178,8 @@ class RelicInstance:
         counter = relic.get("counter")
         if relic_id is RelicId.BRILLIANT_SCARF and counter is None:
             counter = BRILLIANT_SCARF_CARDS         # ShowCounter is false once 5 cards are played
+        if relic_id is RelicId.METRONOME and counter is None:
+            counter = 7         # ShowCounter is false once 7 orbs are channeled (Metronome fired): it must not count to 7 again
         if counter is not None and counter == FLASHES_AT_FULL_COUNT.get(relic_id):
             counter = 0         # these relics show their full count while they flash, which is a reset to 0 (Letter Opener: until the next card is played)
         return cls(relic_id, counter, used, relic.get("types_played") or 0)
@@ -203,4 +205,4 @@ HAPPY_FLOWER_TURNS = {RelicId.HAPPY_FLOWER : 3, RelicId.FAKE_HAPPY_FLOWER : 5}
 
 FLASHES_AT_FULL_COUNT = {**HAPPY_FLOWER_TURNS, RelicId.LETTER_OPENER : LETTER_OPENER_EVERY, RelicId.PENDULUM : 3, RelicId.NUNCHAKU : NUNCHAKU_EVERY, RelicId.PEN_NIB : 10,
                          RelicId.KUNAI : KUNAI_EVERY, RelicId.SHURIKEN : SHURIKEN_EVERY, RelicId.ORNAMENTAL_FAN : FAN_EVERY,
-                         RelicId.KUSARIGAMA : KUSARIGAMA_EVERY}    # Pendulum: DisplayAmount is Turns while it activates; Nunchaku and Pen Nib show 10 after the tenth Attack, which has already paid out; Kunai, Shuriken and Ornamental Fan show 3 while they activate (IsActivating)
+                         RelicId.KUSARIGAMA : KUSARIGAMA_EVERY, RelicId.TUNING_FORK : 10}    # Tuning Fork shows 10 after the tenth Skill, which has paid out; Pendulum: DisplayAmount is Turns while it activates; Nunchaku and Pen Nib show 10 after the tenth Attack, which has already paid out; Kunai, Shuriken and Ornamental Fan show 3 while they activate (IsActivating)

@@ -1474,3 +1474,20 @@ def test_thrash_adds_the_printed_damage_of_an_upgraded_thrash():
     cs = state([thrash(), thrash(True)])
     play(cs)
     assert cs.player.discard_pile[0].bonus_damage == 6
+
+
+def test_bash_that_kills_the_waterfall_giant_still_makes_the_swollen_giant_vulnerable():
+    cs = make_state([attack(CardId.BASH, 2)], enemy_count=1, enemy_hp=5)
+    cs.enemies[0].enemy_id = "WATERFALL_GIANT_0"
+    cs.enemies[0].status[StatusId.STEAM_ERUPTION] = StatusInstance(StatusId.STEAM_ERUPTION, 45)
+    CombatSimulator(cs).play_card(0, 0)
+    assert cs.enemies[0].status_amount(StatusId.VULNERABLE) == 2
+
+
+def test_inferno_answers_the_hp_disintegration_takes_at_the_end_of_the_turn():
+    cs = make_state([], enemy_count=1, enemy_hp=100)
+    cs.player.status[StatusId.INFERNO] = StatusInstance(StatusId.INFERNO, 6)
+    cs.player.status[StatusId.DISINTEGRATION] = StatusInstance(StatusId.DISINTEGRATION, 5)
+    cs.enemies[0].move_id, cs.enemies[0].attack_damage, cs.enemies[0].num_attacks = "NOTHING", 0, 0
+    CombatSimulator(cs).end_turn()
+    assert cs.enemies[0].current_hp <= 100 - 6

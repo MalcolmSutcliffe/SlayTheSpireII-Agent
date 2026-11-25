@@ -55,6 +55,7 @@ def _evoke_front(combat : CombatSimulator, times : int):
         if combat.is_over:
             return
         orbs.evoke_next(combat, dequeue=i == times - 1)
+        combat.resolve_deaths()     # a kill's AfterDeath (the Waterfall Giant swelling) is in place before the next evoke picks its target
 
 def play_dualcast(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     if _player(combat).orbs:
@@ -72,6 +73,8 @@ def play_barrage(card : Card, combat : CombatSimulator, target_index=0, is_upgra
     hits = len(_player(combat).orbs)
     if hits:
         _attack(combat, _damage(card, is_upgraded), target, hits)
+    else:
+        combat.vigor_bonus()        # a zero-hit attack command still spends Vigor
 
 def play_beam_cell(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     target = _hit(card, combat, target_index, is_upgraded)
@@ -175,7 +178,9 @@ def play_chaos(card : Card, combat : CombatSimulator, target_index=0, is_upgrade
     orbs.channel_random(combat, 2 if is_upgraded else 1)
 
 def play_chill(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
-    _channel(combat, orbs.FROST)
+    """A Frost orb for each enemy that can be hit."""
+    for _ in range(sum(e.current_hp > 0 for e in combat.combat_state.enemies)):
+        _channel(combat, orbs.FROST)
 
 def play_compact(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     """Block, and every Status of the hand turns into a Fuel."""
@@ -404,6 +409,8 @@ def play_helix_drill(card : Card, combat : CombatSimulator, target_index=0, is_u
     hits = _player(combat).energy_spent_this_turn
     if hits > 0:
         _attack(combat, _damage(card, is_upgraded), target, hits)
+    else:
+        combat.vigor_bonus()
 
 def play_hyperbeam(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     """Every enemy; 3 Focus lost until the end of the turn."""

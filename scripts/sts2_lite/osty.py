@@ -29,10 +29,19 @@ def new_osty(hp : int = 1):
             def alive(self) -> bool:
                 return self.current_hp > 0
 
-            def insert_into_draw_pile(self, card):
+            def apply_damage(self, damage : int, dealer=None, powered : bool = False):
+                """CreatureCmd.Damage: a pet is blocked by its owner's Block (Thorns hitting Osty eat the player's Block first)."""
+                owner = self.owner
+                if owner is not None and owner.block > 0 and damage > 0:
+                    absorbed = min(owner.block, damage)
+                    owner.block -= absorbed
+                    damage -= absorbed
+                super().apply_damage(damage, dealer, powered)
+
+            def insert_into_draw_pile(self, card, by_player : bool = True):
                 """PersonalHive and the like: what Osty's hits add goes to its owner's draw pile."""
                 if self.owner is not None:
-                    self.owner.insert_into_draw_pile(card)
+                    self.owner.insert_into_draw_pile(card, by_player)
 
             def copy(self):
                 new = Osty(self.max_hp)

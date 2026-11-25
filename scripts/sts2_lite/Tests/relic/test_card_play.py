@@ -143,7 +143,7 @@ def test_music_box_once_with_throwing_axe():
 # ---------------------------------------------------------------- Diamond Diadem
 def test_diadem_starts_the_fight_with_20_block_and_blur():
     from sts2_lite.relic.combat_start import BLOCK, PLAYER_STATUS
-    assert BLOCK["DIAMOND_DIADEM"] == 20 and PLAYER_STATUS["DIAMOND_DIADEM"] == (StatusId.BLUR, 1)
+    assert BLOCK["DIAMOND_DIADEM"] == 20 and "DIAMOND_DIADEM" not in PLAYER_STATUS
 
 def test_blur_keeps_the_block_through_one_turn_start_only():
     cs = state([])
@@ -237,3 +237,9 @@ def test_biiig_hug_adds_a_soot_with_each_shuffle():
 def test_biiig_hug_soot_is_deck_filler_in_the_enemy_card_table():
     from sts2_lite.card import Card
     assert Card.create(CardId.SOOT).card_id is CardId.SOOT
+
+
+def test_tuning_fork_shown_at_ten_is_read_as_paid_out():
+    from sts2_lite.relic.ids import RelicInstance
+    assert RelicInstance.from_dict({"id": "TUNING_FORK", "counter": 10}).counter == 0
+    assert RelicInstance.from_dict({"id": "TUNING_FORK", "counter": 7}).counter == 7

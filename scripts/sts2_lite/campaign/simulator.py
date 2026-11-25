@@ -391,6 +391,9 @@ class RunSimulator:
                 self.gain_relic()
             elif choice == "HATCH":
                 self.gain_relic("BYRDPIP")
+            elif choice == "LIFT":
+                girya = next(x for x in r.relics if x.get("id") == "GIRYA")
+                girya["counter"] = (girya.get("counter") or 0) + 1       # LiftRestSiteOption: +1 Strength from now on, in every fight
             elif choice == "COOK":
                 removable = [i for i, c in enumerate(r.deck) if c.get("removable") is not False]
                 if len(removable) < 2:

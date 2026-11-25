@@ -193,12 +193,13 @@ KEYED_OR_IGNORED = {
                "cards_drawn", "unknown_draws", "damage_taken", "block_play", "block_play_gains",
                "osty_hurt_hook", "doom_hook", "shuffle_hook", "draw_hook", "draw_pause_hook", "block_cleared_hook", "generated_hook", "counts_hits", "opening_hook",   # opening_hook: one-shot, set only while a deck-built fight opens
                "potion_slots", "character"},           # ignored: fixed for the run (potion_slots only matters to Entropic Brew, character to card generation)
-    "Enemy": {"block", "current_hp", "max_hp", "status", "is_minion", "enemy_id", "slot", "attack_damage", "num_attacks", "damage_candidates",
+    "Enemy": {"block", "current_hp", "max_hp", "status", "is_minion", "enemy_id", "slot", "combat_id", "slot_name", "attack_damage", "num_attacks", "damage_candidates",
               "moves", "move_id", "move_streak", "used_moves", "has_been_attacked_this_turn", "lost_hp_this_turn", "hp_loss_events",
               "hp_lost_log", "damage_taken", "after_stun", "off_balance", "counter"},
     "CombatState": {"player", "enemies", "energy", "max_energy", "turn_number", "extra_turns", "ascension", "cards_played", "sloth_played", "revivals",
                     "pending_choice", "won", "dormant", "continuations",
-                    "hp_loss_read", "cards_drawn_read"},      # ignored: set while loading, before any action
+                    "hp_loss_read", "cards_drawn_read",
+                    "start_gold", "glam_spent"},      # ignored: set while loading, before any action (glam_spent only strips a Replay at load)
     "RelicInstance": {"relic_id", "counter", "used", "value", "triggering"},
 }
 

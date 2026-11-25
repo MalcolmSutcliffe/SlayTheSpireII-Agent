@@ -446,3 +446,64 @@ def test_dark_shackles_strength_loss_triggers_sleight_of_flesh():
     cs.player.apply_status(StatusId.SLEIGHT_OF_FLESH, 9)
     play(cs)
     assert hp(cs) == 91
+
+
+def test_thorns_hitting_osty_eat_the_players_block_first():
+    from sts2_lite.card import Card, CardId
+    from sts2_lite.combat import CombatSimulator
+    from sts2_lite.status import StatusId
+    from sts2_lite.Tests.card.test_card import make_state
+    from sts2_lite import osty as osty_module
+    cs = make_state([Card.create_generated(CardId.UNLEASH)], enemy_count=1, enemy_hp=50)
+    cs.player.osty = osty_module.new_osty(1)
+    cs.player.osty.owner = cs.player
+    cs.player.block = 5
+    cs.enemies[0].apply_status(StatusId.THORNS, 2)
+    CombatSimulator(cs).play_card(0, 0)
+    assert cs.player.block == 3 and cs.player.osty.current_hp == 1
+
+
+def test_capture_spirit_counts_against_a_hardened_shell():
+    from sts2_lite.card import Card, CardId
+    from sts2_lite.combat import CombatSimulator
+    from sts2_lite.status import StatusId, HARDENED_SHELL_CAP
+    from sts2_lite.Tests.card.test_card import make_state
+    cs = make_state([Card.create_generated(CardId.CAPTURE_SPIRIT)], enemy_count=1, enemy_hp=75)
+    cs.enemies[0].apply_status(StatusId.HARDENED_SHELL, HARDENED_SHELL_CAP)
+    CombatSimulator(cs).play_card(0, 0)
+    assert cs.enemies[0].current_hp == 72 and cs.enemies[0].status[StatusId.HARDENED_SHELL].records == [[3]]
+
+
+def test_dredge_must_take_all_three_cards():
+    cs = state([gen(CardId.DREDGE)], discard=[gen(CardId.STRIKE_NECROBINDER), gen(CardId.DEFEND_NECROBINDER), gen(CardId.BODYGUARD), gen(CardId.OBLIVION)])
+    sim = play(cs)
+    sim.perform_action({"action": "choose_card", "card_index": 0})
+    sim.perform_action({"action": "choose_card", "card_index": 0})
+    assert not any(a["action"] == "confirm_choice" for a in sim.get_available_actions())
+    sim.perform_action({"action": "choose_card", "card_index": 0})
+    assert cs.pending_choice is None and len(cs.player.hand) == 3
+
+
+def test_hang_is_a_debuff_so_sleight_of_flesh_hurts_for_it():
+    cs = state([gen(CardId.HANG)], hp=100)
+    cs.player.status[StatusId.SLEIGHT_OF_FLESH] = __import__("sts2_lite.status", fromlist=["StatusInstance"]).StatusInstance(StatusId.SLEIGHT_OF_FLESH, 9)
+    play(cs)
+    assert hp(cs) == 100 - 10 - 9
+
+
+def test_osty_passes_a_card_made_by_an_enemy_to_its_owners_draw_pile():
+    cs = state([], osty=5)
+    osty = cs.player.osty
+    osty.insert_into_draw_pile(Card.create(CardId.DAZED), by_player=False)
+    assert [c.card_id for c in cs.player.draw_pile] == [CardId.DAZED]
+
+
+def test_countdown_doom_with_sleight_of_flesh_can_kill_at_the_start_of_the_turn():
+    from sts2_lite.status import StatusInstance
+    cs = state([], hp=5)
+    cs.player.status[StatusId.COUNTDOWN] = StatusInstance(StatusId.COUNTDOWN, 6)
+    cs.player.status[StatusId.SLEIGHT_OF_FLESH] = StatusInstance(StatusId.SLEIGHT_OF_FLESH, 9)
+    cs.enemies[0].attack_damage, cs.enemies[0].num_attacks = 0, 1
+    sim = CombatSimulator(cs)
+    sim.end_turn()
+    assert sim.is_over and not cs.enemies

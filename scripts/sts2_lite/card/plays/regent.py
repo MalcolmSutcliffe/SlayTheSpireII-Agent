@@ -214,6 +214,8 @@ def play_lunar_blast(card : Card, combat : CombatSimulator, target_index=0, is_u
     hits = combat.combat_state.player.skills_played_this_turn
     if hits > 0:
         _attack(combat, _damage(card, is_upgraded), target, hits)
+    else:
+        combat.vigor_bonus()        # a command with no hits still starts (BeforeAttack) and ends (AfterAttack): Vigor is spent all the same
 
 def play_manifest_authority(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     from sts2_lite import rng
@@ -272,7 +274,7 @@ def play_shining_strike(card : Card, combat : CombatSimulator, target_index=0, i
     combat.gain_stars(2)
 
 def play_spectrum_shift(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
-    combat.combat_state.player.apply_status(StatusId.SPECTRUM_SHIFT, 2)
+    combat.combat_state.player.apply_status(StatusId.SPECTRUM_SHIFT, 1)       # CardsVar(1): the upgrade only lowers the cost
 
 def play_stardust(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     """One hit at a random enemy for each Star it was paid with."""
@@ -430,7 +432,9 @@ def play_tyranny(card : Card, combat : CombatSimulator, target_index=0, is_upgra
 
 def play_void_form(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     """The first 2 cards of each turn are free; the turn ends once this card is played."""
-    combat.combat_state.player.apply_status(StatusId.VOID_FORM, 2)
+    player = combat.combat_state.player
+    player.apply_status(StatusId.VOID_FORM, 2)
+    player.status[StatusId.VOID_FORM].records = [[999999999]]       # VoidFormPower.HideTemporaryZeroCostVisual: nothing is free for the rest of this turn
     combat.end_turn_requested = True
 
 

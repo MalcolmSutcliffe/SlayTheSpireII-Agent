@@ -7,9 +7,11 @@ if TYPE_CHECKING:
     from sts2_lite.combat import CombatState
 
 from sts2_lite.creature import Creature
+import sts2_lite.creature as _creature
 from sts2_lite.player import Player
 from sts2_lite.enemy import Enemy
 from sts2_lite.card import TargetType, CardType, Card, CardId, CardKeyword, EnchantmentId, STRIKE_CARDS, NORMALITY_CARD_LIMIT, CHANGED_ON_PLAY, MAX_HAND_SIZE, RETURNING_CARDS, transform_options
+from sts2_lite.card.constants import _REPLAY
 from sts2_lite.damage import modify_damage, base_from_displayed, bases_from_displayed, EPSILON
 from sts2_lite import rng
 from sts2_lite.hooks import HookType
@@ -57,6 +59,7 @@ class CombatState:
     turn_number : int       # CombatState.RoundNumber: enemies' move patterns
     extra_turns : int = 0   # extra player turns taken (Pael's Eye); the round does not advance for them
     ascension : int = 0
+    start_gold : int | None = None      # the player's gold when the fight began (the Gremlin Merc can only have stolen what was gone from it)
     final_fight : bool = False      # the last fight of the run: nothing after it, so a potion left over is worth nothing
 
     @property
@@ -76,6 +79,7 @@ class CombatState:
         self.hp_loss_read = False   # the times HP was lost were read off a Tear Asunder in hand, so the earlier simulated count is not trusted
         self.cards_drawn_read = False   # the cards drawn were read off a Murder in hand
         self.won = False         # victory heals applied
+        self.glam_spent = []    # (card, upgraded) of each Glam card played this fight: the bridge does not say a Glam Replay is used up
 
     @classmethod
     def from_dict(cls, combat_state : dict, check_bridge : bool = True):
@@ -122,7 +126,8 @@ class CombatState:
         cs._read_boss_state()
         cs._infer_ringing_play()
         cs.energy = combat_state["energy"]
-        cs.max_energy = combat_state["max_energy"]
+        cs.max_energy = combat_state["max_energy"] - cs.player.status_amount(StatusId.DEMESNE) - cs.player.status_amount(StatusId.FRIENDSHIP)
+        # the game's MaxEnergy already has their ModifyMaxEnergy in it; the simulator adds them when the energy is reset
         cs._infer_normality_plays()
         if combat_state.get("decision") == "hand_select":
             cs._load_hand_select(combat_state)
@@ -181,6 +186,30 @@ class CombatState:
                 indices.append(i)
         self.pending_choice = PendingChoice(kind, indices, amount=amount)
 
+    def adopt_hand(self, shown : list[dict]):
+        """A hand pick that follows a draw: the sim's draw may have taken other cards than the game's. When the screen lists the whole hand,
+        the cards that differ are swapped with the draw pile's, in place, so the pick refers to the cards the game really holds."""
+        pending, hand, pile = self.pending_choice, self.player.hand, self.player.draw_pile
+        if pending is None or len(shown) != len(hand):
+            return
+        def key(card_id, upgraded):
+            return (card_id, bool(upgraded))
+        want = [key(c["id"], c["is_upgraded"]) for c in shown]
+        have = [key(c.card_id.name, c.is_upgraded) for c in hand]
+        from collections import Counter
+        extra_in_hand, missing = Counter(have) - Counter(want), Counter(want) - Counter(have)
+        for i, card in enumerate(hand):
+            k = key(card.card_id.name, card.is_upgraded)
+            if extra_in_hand.get(k, 0) <= 0:
+                continue
+            target = next((m for m in missing if missing[m] > 0), None)
+            j = next((j for j, c in enumerate(pile) if target is not None and key(c.card_id.name, c.is_upgraded) == target), None)
+            if target is None or j is None:
+                return
+            hand[i], pile[j] = pile[j], hand[i]
+            extra_in_hand[k] -= 1
+            missing[target] -= 1
+
     def adopt_offer(self, offered : list[dict]):
         """A pick whose options the sim drew at random (Seeker Strike, Discovery) has been put on screen by the game: offer
         the game's cards instead. `offered`: the select screen's card list."""
@@ -232,6 +261,14 @@ class CombatState:
         new.card_blocks_this_turn = old.card_blocks_this_turn
         new.cards_exhausted_this_turn = old.cards_exhausted_this_turn
         new.lost_hp_this_turn = old.lost_hp_this_turn
+        new.series_this_turn = old.series_this_turn                        # Echo Form: the first card of the turn is played twice
+        new.energy_spent_this_turn = old.energy_spent_this_turn            # Helix Drill
+        new.statuses_drawn_this_turn = old.statuses_drawn_this_turn
+        new.zero_cost_attacks_this_turn = old.zero_cost_attacks_this_turn  # Feral
+        new.doom_applied_this_turn = old.doom_applied_this_turn            # Death's Door
+        old_void, new_void = old.status.get(StatusId.VOID_FORM), new.status.get(StatusId.VOID_FORM)
+        if old_void is not None and new_void is not None:
+            new_void.records = [list(r) for r in old_void.records]         # Void Form: the cards played this turn (the first `amount` are free)
         for relic_id, relic in new.relics.items():
             kept = old.relics.get(relic_id)
             if kept is not None:
@@ -239,6 +276,8 @@ class CombatState:
                     relic.value |= kept.value   # the types the bridge reports seen, plus any the sim saw (a missed play must not erase a reported one)
                 else:
                     relic.value = kept.value    # Beating Remnant's damage so far this turn
+                if relic_id is RelicId.HISTORY_COURSE:
+                    relic.triggering = kept.triggering      # the turn's last Attack, which the bridge cannot report, is replayed next turn
                 if relic_id in PER_TURN_FLAG and kept.used:
                     relic.used = True
         self.cards_played = max(self.cards_played, previous.cards_played)
@@ -317,6 +356,14 @@ class CombatState:
                     self.cards_drawn_read = True
                     return
 
+    def adopt_lightning_channeled(self, hand : list[dict]):
+        """Voltaic's text names the Lightning channeled so far this combat: the count a fight joined midway cannot know."""
+        for raw in hand or []:
+            if raw.get("id") == "VOLTAIC":
+                found = re.search(r"\(Channel (\d+) Lightning\)", raw.get("description") or "")
+                if found:
+                    self.player.lightning_channeled = max(self.player.lightning_channeled, int(found.group(1)))
+
     def carry_combat_counters(self, previous : CombatState | None):
         """Counters that last the whole fight and that the bridge does not report: the times the player has lost
         HP (Tear Asunder) and the times Inferno and Crimson Mantle were played. Unlike the turn counters they carry across turns."""
@@ -326,6 +373,8 @@ class CombatState:
         if not self.hp_loss_read:
             new.hp_loss_events = max(new.hp_loss_events, old.hp_loss_events)
         new.cards_played_total = max(new.cards_played_total, old.cards_played_total)
+        new.lightning_channeled = max(new.lightning_channeled, old.lightning_channeled)       # Voltaic
+        new.ethereal_plays = max(new.ethereal_plays, old.ethereal_plays)                       # Pull From Below
         if not self.cards_drawn_read:
             new.cards_drawn = max(new.cards_drawn, old.cards_drawn)        # Murder
         if StatusId.NIGHTMARE in new.status and old.nightmares:
@@ -418,6 +467,56 @@ class CombatState:
         if not self.enemies and not self.dormant:       # AdaptablePower: a dead Test Subject is not listed, and the fight goes on
             self.dormant.append(Enemy.dormant_subject(self.ascension))
 
+    def carry_spent_glam(self, previous : CombatState | None):
+        """Glam's Replay is once per combat (the enchantment keeps a flag the bridge does not send), so a reloaded Glam card that this fight's
+        plays already used shows the Replay again: take it off one card for each such play."""
+        self.glam_spent = list(previous.glam_spent) if previous is not None else []
+        p = self.player
+        for card_id, upgraded in self.glam_spent:
+            for pile in (p.hand, p.draw_pile, p.discard_pile, p.exhaust_pile):
+                match = next((c for c in pile if c.card_id == card_id and c.is_upgraded == upgraded and c.enchantment == EnchantmentId.GLAM and c._mask & _REPLAY), None)
+                if match is not None and match.type == CardType.Power:
+                    match = None                # a played Power leaves the piles: this copy is another card, still unspent
+                if match is not None:
+                    match._keywords = match._mask & ~_REPLAY
+                    break
+
+    def carry_start_gold(self, previous : CombatState | None):
+        """The bridge cannot say how much a Gremlin Merc stole, only that it struck: each strike is read as the full amount. The gold the player
+        had when the fight began, less what is left, is the most that can be gone, so the last strike that found less is not over-counted."""
+        self.start_gold = previous.start_gold if previous is not None and previous.start_gold is not None else self.player.gold
+        for e in self.enemies:
+            thievery = e.status.get(StatusId.THIEVERY) if e.enemy_id.startswith("GREMLIN_MERC") else None
+            if thievery is not None and thievery.records:
+                thievery.records[0][1] = min(thievery.records[0][1], max(0, self.start_gold - self.player.gold))
+
+    def carry_revival_buffs(self, previous : CombatState | None):
+        """A dead Illusion keeps its buffs (IllusionPower.ShouldPowerBeRemovedOnDeath), which the bridge cannot show: the state before knew them."""
+        if previous is None:
+            return
+        for i, (monster, slot, *kept) in enumerate(self.revivals):
+            if kept:
+                continue
+            old = next((r for r in previous.revivals if r[0] == monster and r[1] == slot and len(r) > 2), None)
+            if old is not None:
+                self.revivals[i] = old
+
+    def carry_enemy_slots(self, previous : CombatState | None):
+        """The slot an enemy stands in is not on the bridge: the state before knew it (by the game's id of the creature). Two-Tailed Rats start in the
+        third, fourth and fifth slots, so a fight read with all three has them named."""
+        known = {e.combat_id: e.slot_name for e in (previous.enemies if previous is not None else []) if e.combat_id is not None and e.slot_name}
+        for e in self.enemies:
+            if e.slot_name is None and e.combat_id in known:
+                e.slot_name = known[e.combat_id]
+        fresh = [e for e in self.enemies if e.slot_name is None and e.enemy_id.startswith(("TWO_TAILED_RAT", "ZAPBOT", "STABBOT", "GUARDBOT", "NOISEBOT", "TOUGH_EGG"))]
+        summoned = [p for p in (previous.enemies if previous is not None else []) if p.combat_id is None and p.slot_name]     # a rat the sim called in: the game has numbered it since
+        for e, p in zip(fresh, summoned):
+            e.slot_name = p.slot_name
+        rats = sorted((e for e in self.enemies if e.enemy_id.startswith("TWO_TAILED_RAT") and e.combat_id is not None), key=lambda e: e.combat_id)
+        if previous is None and len(rats) == 3 and all(r.slot_name is None for r in rats):
+            for rat, name in zip(rats, ("third", "fourth", "fifth")):
+                rat.slot_name = name
+
     def carry_boss_state(self, previous : CombatState | None):
         """Which form the dead Test Subject was in, and how many claws it had gained, which the bridge cannot say: taken from the state before."""
         placeholder = next((d for d in self.dormant if d.enemy_id.startswith("TEST_SUBJECT")), None)
@@ -471,6 +570,8 @@ class CombatState:
         new_cs.extra_turns = combat_state.extra_turns
         new_cs.ascension = combat_state.ascension
         new_cs.final_fight = combat_state.final_fight
+        new_cs.start_gold = combat_state.start_gold
+        new_cs.glam_spent = list(combat_state.glam_spent)
         new_cs.revivals = list(combat_state.revivals)
         new_cs.dormant = [Enemy.deepcopy(e) for e in combat_state.dormant]
         new_cs.continuations = list(combat_state.continuations)
@@ -497,9 +598,16 @@ class _CardInPlay:
         self.previous, self.previous_id = self.simulator.card_in_play, self.simulator.play_id
         self.simulator.card_in_play = self.card
         self.simulator.play_id = next(_PLAY_IDS)
+        if self.previous is None:
+            _creature.skittish_pending = []
 
     def __exit__(self, *exc):
         self.simulator.card_in_play, self.simulator.play_id = self.previous, self.previous_id
+        if self.previous is None:
+            pending, _creature.skittish_pending = _creature.skittish_pending, None
+            for hit in pending or ():
+                if StatusId.SKITTISH in hit.status:
+                    hit.apply_block(hit.status[StatusId.SKITTISH].amount)
 
 
 class CombatSimulator:
@@ -868,7 +976,7 @@ class CombatSimulator:
         elif choice.kind == "draw_to_hand":
             player.remove_from_draw_pile(card)
             (player.hand if len(player.hand) < MAX_HAND_SIZE else player.discard_pile).append(card)     # a full hand sends it to the discard pile
-        elif choice.kind in ("to_hand", "hologram"):
+        elif choice.kind in ("to_hand", "to_hand_exact", "hologram"):
             if len(player.hand) >= 10:              # a full hand leaves the cards in the discard pile
                 return
             player.discard_pile.remove(card)
@@ -880,7 +988,7 @@ class CombatSimulator:
                     if discard[i] is choice.source:
                         del options[i]
                         break
-                self.request_choice("to_hand", options, "discard", choice.amount - 1, choice.source)
+                self.request_choice(choice.kind if choice.kind == "to_hand_exact" else "to_hand", options, "discard", choice.amount - 1, choice.source)
 
     def play_card(self, card_index : int, target_index : int):
         if self.is_over:
@@ -1139,6 +1247,9 @@ class CombatSimulator:
         if player.relics and blocks_play(player):
             self._move_played_card(card, force_exhaust, played=False)     # Velvet Choker: ShouldPlay false -> result pile unplayed
             return
+        if card.bound and player.bound_played and not dupe:
+            self._move_played_card(card, force_exhaust, played=False)     # ChainsOfBindingPower.ShouldPlay: only 1 Bound card a turn, auto-plays too
+            return
         sloth = player.status.get(StatusId.SLOTH)
         if sloth is not None and cs.sloth_played >= sloth.amount:
             self._move_played_card(card, force_exhaust, played=False)     # Sloth.ShouldPlay is false for an auto-play too
@@ -1333,7 +1444,9 @@ class CombatSimulator:
             retain.amount -= 1
             if retain.amount <= 0:
                 del self.combat_state.player.status[StatusId.RETAIN_HAND]
+        mark_after_end = self.combat_state.player.hp_loss_events
         self.fire(HookType.PLAYER_TURN_ENDED)
+        self._inferno(mark_after_end)       # Disintegration's loss at the turn's end still happens on the player's side: Inferno answers it
         self.resolve_deaths()
         self._check_is_over()
         if self.is_over:
@@ -1353,12 +1466,18 @@ class CombatSimulator:
         for enemy in self.combat_state.enemies:
             self._return_temporary_strength(enemy)
         self._decrease_statuses(self.combat_state.player, skip=set(self.combat_state.player.status) - before)
-        for e in self.combat_state.enemies:
+        for e in list(self.combat_state.enemies):
             # an enemy's Plating does not wear down after the first round (Lagavulin Matriarch: 12, 12, 11; Sewer Clam: 8 stays 8)
             first_round = self.combat_state.turn_number == 1
             self._decrease_statuses(e, skip={StatusId.PLATING} if first_round else frozenset())
             if StatusId.NEMESIS in e.status:
                 nemesis_toggle(self, e)
+            limit = e.status.get(StatusId.BATTLEWORN_DUMMY_TIME_LIMIT)
+            if limit is not None:               # BattlewornDummyTimeLimitPower.AfterSideTurnEnd: a turn used up, and the dummy escapes with the last one
+                if limit.amount > 1:
+                    limit.amount -= 1
+                else:
+                    self.combat_state.enemies.remove(e)
         self.combat_state.turn_number += 1
         self._check_is_over()
         if self.combat_state.pending_choice is not None and not self.is_over:
@@ -1443,7 +1562,10 @@ class CombatSimulator:
             radiant.amount -= 1
             if radiant.amount <= 0:
                 del player.status[StatusId.RADIANT_TINCTURE]
+        block_at_reset = player.block
         defect.after_energy_reset(self)        # Lightning Rod, Spinner, Plasma
+        reset_block = max(0, player.block - block_at_reset)      # an evoked Frost Orb: the block comes after this turn's block was cleared (AfterEnergyReset follows the clear)
+        player.block = block_at_reset
         self.combat_state.cards_played = 0
         self.combat_state.sloth_played = 0
         if enemies_start:
@@ -1463,7 +1585,7 @@ class CombatSimulator:
         # announce Crimson Mantle's block (already applied); gain_block block was announced already
         unannounced = player.block - retained_block - self._announced_block
         self._announced_block = None
-        player.block += early_block
+        player.block += early_block + reset_block
         if unannounced > 0:
             self.fire(HookType.BLOCK_GAINED, player, unannounced)
         self._after_hp_loss(hp_loss_mark)
@@ -1661,7 +1783,7 @@ class CombatSimulator:
                     pending = None
         if pending is not None:
             output = [{"action" : "choose_card", "card_index" : i, "pile" : pending.pile,
-                       "card_id" : cards[i].card_id.name, "is_upgraded" : cards[i].is_upgraded}
+                       "card_id" : cards[i].card_id.name, "is_upgraded" : cards[i].is_upgraded, "cost" : str(cards[i].energy_cost)}
                       for i in pending.indices]
             if pending.optional:
                 output.append({"action" : "confirm_choice"})        # take what has been picked so far

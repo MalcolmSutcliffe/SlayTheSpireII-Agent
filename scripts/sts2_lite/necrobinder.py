@@ -197,6 +197,7 @@ def _countdown_on_turn_start(combat, owner, amount):
         living = _living(combat)
         if living:
             apply_doom(combat, rng.pick_target(living), amount)
+            combat.resolve_deaths()         # Sleight of Flesh's damage for the Doom can kill
 
 def _neurosurge_on_turn_start(combat, owner, amount):
     if _own(combat, owner):

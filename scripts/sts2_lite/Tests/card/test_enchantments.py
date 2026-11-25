@@ -329,6 +329,13 @@ def test_glam_replays_the_card_once_and_only_once():
     play(cs)
     assert hps(cs) == [22]                                  # once
 
+def test_a_spent_glam_power_does_not_strip_another_copy_of_the_same_card():
+    cs = make_state([enchanted(make_card(CardId.NOXIOUS_FUMES, "Noxious Fumes", CardType.Power, 1, TargetType.Self), E.GLAM, 1)], enemy_count=1)
+    cs.player.hand[0]._keywords = cs.player.hand[0]._mask | 128
+    cs.glam_spent = [(CardId.NOXIOUS_FUMES, False)]                # the first copy was played and left the piles (a Power)
+    cs.carry_spent_glam(cs)
+    assert CardKeyword.REPLAY in cs.player.hand[0].keywords
+
 
 def test_a_goopy_card_of_the_deck_counts_a_permanent_growth():
     card = enchanted(defend(), E.GOOPY, 1)

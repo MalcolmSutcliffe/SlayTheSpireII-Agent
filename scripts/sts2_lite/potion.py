@@ -402,7 +402,14 @@ def _gamblers_brew(combat, t):
     combat.request_choice("discard_any", list(range(len(player_of(combat).hand))), "hand", 0)
 
 def _touch_of_insanity(combat, t):
-    combat.request_choice("free_card", list(range(len(player_of(combat).hand))), "hand")
+    """TouchOfInsanity.OnUse: only a card that costs Energy or Stars is on offer (a free card cannot be made freer)."""
+    player = player_of(combat)
+    def costs(card):
+        star = card.star_cost if isinstance(card.star_cost, int) else 0
+        return (isinstance(card.energy_cost, int) and card.energy_cost > 0) or card.current_cost(player) > 0 or star > 0
+    options = [i for i, c in enumerate(player.hand) if costs(c)]
+    if options:
+        combat.request_choice("free_card", options, "hand")
 
 def _ashwater(combat, t):
     hand = player_of(combat).hand

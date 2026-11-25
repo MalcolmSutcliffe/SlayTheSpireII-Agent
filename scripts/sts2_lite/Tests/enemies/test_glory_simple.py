@@ -92,7 +92,7 @@ def test_a_dead_axebot_returns_with_one_life_fewer_in_the_same_place():
     sim.play_card(0, 0)
     assert len(cs.enemies) == 2 and not sim.is_over
     new = cs.enemies[0]
-    assert new.enemy_id == "AXEBOT_0" and new.current_hp == new.max_hp and 80 <= new.max_hp <= 88       # +10 Max HP for the life used
+    assert new.enemy_id == "AXEBOT_0" and new.current_hp == new.max_hp and 80 <= new.max_hp <= 88       # one life used: +10 Max HP (a second respawn is 90-98)
     assert new.move_id == "BOOT_UP" and new.status_amount(StatusId.STOCK) == 1
     assert cs.enemies[1].move_id == "ONE_TWO"
 

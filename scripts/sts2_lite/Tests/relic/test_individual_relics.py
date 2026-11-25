@@ -477,7 +477,7 @@ def test_paels_eye_auto_plays_do_not_count_as_played():
     howl = card(CardId.HOWL_FROM_BEYOND, 3, CardType.Attack, TargetType.AllEnemies)
     cs.player.exhaust_pile = [howl]
     CombatSimulator(cs).end_turn()
-    assert hps(cs) == [84] and cs.player.current_hp == 50 and relic(cs, RelicId.PAELS_EYE).used
+    assert hps(cs) == [82] and cs.player.current_hp == 50 and relic(cs, RelicId.PAELS_EYE).used
 
 def test_paels_eye_exhausts_retained_cards_and_runs_the_exhaust_hooks():
     kept = defend().with_keyword(CardKeyword.RETAIN)
@@ -892,6 +892,16 @@ def test_history_course_replays_last_turns_last_attack():
     sim = plays(cs, (0, 0))
     sim.end_turn()
     assert hps(cs) == [100 - 6 - 6]
+
+def test_history_course_remembers_the_attack_across_steps_read_from_the_game():
+    """The agent's steps each start from the game's state, which cannot say what was played: it is carried from the step before."""
+    cs = draw_pile(state([strike(), strike()], RelicId.HISTORY_COURSE))
+    sim = plays(cs, (0, 0))
+    fresh = CombatState.deepcopy(cs)
+    fresh.player.relics[RelicId.HISTORY_COURSE].triggering = None       # what a state read from the game starts with
+    fresh.carry_turn_counters(cs)
+    CombatSimulator(fresh).end_turn()
+    assert hps(fresh) == [100 - 6 - 6]
 
 def test_history_course_replays_only_the_last_one():
     cs = draw_pile(state([strike(), defend()], RelicId.HISTORY_COURSE))

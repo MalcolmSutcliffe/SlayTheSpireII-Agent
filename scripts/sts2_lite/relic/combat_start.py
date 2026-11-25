@@ -22,12 +22,12 @@ if TYPE_CHECKING:
     from sts2_lite.combat import CombatSimulator, CombatState
 
 MAX_HAND = 10
-ENERGY_RELICS = frozenset({"ECTOPLASM", "SOZU", "PHILOSOPHERS_STONE", "BLESSED_ANTLER", "PRISMATIC_GEM", "WHISPERING_EARRING", "BLOOD_SOAKED_ROSE", "VELVET_CHOKER", "SPIKED_GAUNTLETS"})
+ENERGY_RELICS = frozenset({"ECTOPLASM", "SOZU", "PHILOSOPHERS_STONE", "BLESSED_ANTLER", "PRISMATIC_GEM", "WHISPERING_EARRING", "BLOOD_SOAKED_ROSE", "VELVET_CHOKER", "SPIKED_GAUNTLETS", "PUMPKIN_CANDLE"})
 COUNTER_RELICS = frozenset({"EMBER_TEA", "BONE_TEA", "TEA_OF_DISCOURTESY", "PUMPKIN_CANDLE"})     # act only while their counter is above 0
 
 PLAYER_STATUS = {"VAJRA": (StatusId.STRENGTH, 1), "SWORD_OF_JADE": (StatusId.STRENGTH, 3), "ODDLY_SMOOTH_STONE": (StatusId.DEXTERITY, 1),
                  "AKABEKO": (StatusId.VIGOR, 8), "GORGET": (StatusId.PLATING, 4), "BRONZE_SCALES": (StatusId.THORNS, 3),
-                 "DIAMOND_DIADEM": (StatusId.BLUR, 1), "DATA_DISK": (StatusId.FOCUS, 1)}
+                 "DATA_DISK": (StatusId.FOCUS, 1)}
 NINJA_SCROLL_SHIVS = 3
 RUNIC_CAPACITOR_SLOTS, INFUSED_CORE_LIGHTNING = 3, 3
 DIVINE_RIGHT_STARS = 3
@@ -83,7 +83,7 @@ class Opening:
         if self.has("BOUND_PHYLACTERY") or self.has("PHYLACTERY_UNBOUND"):
             from sts2_lite.necrobinder import summon
             summon(player, 5 if self.has("PHYLACTERY_UNBOUND") else 1)      # BeforeCombatStart (the later turns are relic/necrobinder.py)
-        if self.has("FAKE_SNECKO_EYE"):
+        if self.has("FAKE_SNECKO_EYE") or self.has("SNECKO_EYE"):
             player.apply_status(StatusId.CONFUSED, 1)
         if self.has("SLING_OF_COURAGE") and self.elite:
             player.apply_status(StatusId.STRENGTH, SLING_STRENGTH)
@@ -163,6 +163,8 @@ class Opening:
         for relic, amount in BLOCK.items():
             if self.has(relic):
                 player.apply_block(amount)
+        if self.has("DIAMOND_DIADEM"):
+            player.apply_status(StatusId.BLUR, 1)       # AfterSideTurnStart, after BlurPower's own Decrement: turn 1 still shows Blur 1
         self._orb_relics(sim)
         if self.has("ROYAL_POISON"):       # the game loses the hp before it heals (a full-hp player ends 2 under with Blood Vial, not 4)
             mark = player.hp_loss_events
@@ -279,7 +281,10 @@ def undo_enemy_effects(enemies : list[dict], relics : list[dict]):
         healed = (POPPER_DAMAGE if opening.has("FESTIVE_POPPER") else 0) + (MERCURY_HOURGLASS_DAMAGE if opening.has("MERCURY_HOURGLASS") else 0) \
             + (1 if opening.has("MR_STRUGGLES") else 0)         # Mr. Struggles hurts every enemy for the turn number as the fight's first turn starts: 1 (the sim's own turn start does it again)
         if healed:
-            enemy["hp"] = min(enemy.get("max_hp", enemy["hp"]), enemy["hp"] + healed)
+            plating = next((entry.get("amount", 0) for entry in enemy.get("status") or [] if entry.get("id") == "PLATING_POWER"), 0)
+            absorbed = min(healed, max(0, plating - enemy.get("block", 0))) if plating else 0      # an enemy with Plating starts with that much Block: the damage came off it first
+            enemy["block"] = enemy.get("block", 0) + absorbed
+            enemy["hp"] = min(enemy.get("max_hp", enemy["hp"]), enemy["hp"] + healed - absorbed)
 
 
 def undo_rampart_block(enemies : list[dict]):

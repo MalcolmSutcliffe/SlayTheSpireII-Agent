@@ -6,7 +6,7 @@ import pytest
 from sts2_lite.card import Card, CardId, CardType
 from sts2_lite.combat import CombatSimulator, CombatState
 from sts2_lite.relic.combat_start import Opening
-from sts2_lite.status import StatusId
+from sts2_lite.status import StatusId, StatusInstance
 from sts2_lite.Tests.card.test_card import make_state
 
 
@@ -617,7 +617,7 @@ def test_spectrum_shift_adds_colorless_cards_before_the_hand_draw():
     cs.player.draw_pile = [gen(CardId.DEFEND_REGENT) for _ in range(10)]
     sim = play(cs)
     sim.end_turn()
-    assert len(cs.player.hand) == 7 and cs.player.cards_generated == 2
+    assert len(cs.player.hand) == 6 and cs.player.cards_generated == 1
 
 def test_stardust_hits_once_per_star_spent():
     cs = one_enemy([gen(CardId.STARDUST, True)], stars=3)
@@ -1015,3 +1015,9 @@ def test_sword_sage_text_is_not_a_replay_of_its_own():
     card.update({"id": "SWORD_SAGE", "name": "Sword Sage", "type": "Power", "cost": "2", "target_type": "Self", "description": "Sovereign Blade gains Replay 1."})
     state["hand"] = [card] + state["hand"][1:]
     assert CombatState.from_dict(state).player.hand[0].replay == 0
+
+def test_lunar_blast_with_no_skills_still_spends_vigor():
+    cs = one_enemy([gen(CardId.LUNAR_BLAST)])
+    cs.player.status[StatusId.VIGOR] = StatusInstance(StatusId.VIGOR, 3)
+    play(cs)
+    assert StatusId.VIGOR not in cs.player.status and cs.enemies[0].current_hp == 100

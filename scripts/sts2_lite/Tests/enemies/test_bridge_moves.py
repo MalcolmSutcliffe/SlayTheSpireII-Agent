@@ -130,6 +130,8 @@ def test_table_move_id_defaults():
 def _game_ids(monster):
     if monster.startswith("DECIMILLIPEDE_SEGMENT_"):
         monster = "DECIMILLIPEDE_SEGMENT"       # the three segments share their moves in the abstract base class
+    if monster == "MYSTERIOUS_KNIGHT":
+        monster = "FLAIL_KNIGHT"                  # no class of its own: it is a Flail Knight (see encounters/builder.TABLE_ALIASES)
     name = "".join(w.capitalize() for w in monster.split("_"))
     files = [f for f in (DECOMPILED / "Core" / "Models" / "Monsters").glob("*.cs") if f.stem.lower() == name.lower()]
     return set(re.findall(r'new MoveState\("([A-Z0-9_]+)"', files[0].read_text())) if files else None

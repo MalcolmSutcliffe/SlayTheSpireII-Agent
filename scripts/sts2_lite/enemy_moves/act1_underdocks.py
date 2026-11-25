@@ -177,6 +177,7 @@ def gas_bomb(ascension : int) -> MoveTable:
 
 RAT_BACKUP_LIMIT = 3
 RAT_SLOTS = 5
+RAT_SLOT_NAMES = ("first", "second", "third", "fourth", "fifth")
 
 
 def _rat_parts(rat) -> tuple[int, int, int]:
@@ -225,7 +226,14 @@ def _call_for_backup(rat, combat):
         new.move_id = first
         new.attack_damage = new._move_damage(new.moves[first])
         new.num_attacks = new._move_hits(new.moves[first])
-        combat.summon(new, at=0)
+        used = {r.slot_name for r in rats}
+        free = [name for name in RAT_SLOT_NAMES if name not in used]
+        if None not in used and free:       # EncounterModel.Slots.LastOrDefault(free): the new rat stands in the last free slot, and the enemies are kept in slot order
+            new.slot_name = free[-1]
+            place = sum(1 for e in cs.enemies if e.slot_name in RAT_SLOT_NAMES and RAT_SLOT_NAMES.index(e.slot_name) < RAT_SLOT_NAMES.index(new.slot_name))
+            combat.summon(new, at=place)
+        else:
+            combat.summon(new, at=0)
         rats.append(new)
     backups = max(_rat_parts(r)[2] for r in rats) + 1
     for r in rats:

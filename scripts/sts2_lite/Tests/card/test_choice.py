@@ -1093,3 +1093,9 @@ def test_deepcopy_carries_unknown_draws():
     cs = with_known([defend(), bash()], 0)
     cs.player.draw_card()
     assert CombatState.deepcopy(cs).player.unknown_draws == 1
+
+
+def test_a_pick_prefers_the_copy_with_the_same_cost():
+    cards = [{"index": 0, "id": "ADAPTIVE_STRIKE", "is_upgraded": False, "cost": "2"}, {"index": 1, "id": "ADAPTIVE_STRIKE", "is_upgraded": False, "cost": "0"}]
+    assert game_index({"card_id": "ADAPTIVE_STRIKE", "is_upgraded": False, "cost": "0"}, cards) == 1
+    assert game_index({"card_id": "ADAPTIVE_STRIKE", "is_upgraded": False}, cards) == 0

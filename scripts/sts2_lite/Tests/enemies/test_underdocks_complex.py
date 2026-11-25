@@ -491,3 +491,41 @@ def test_capture_after_the_summon_a_second_rat_may_already_have_chosen_to_call()
     cs = under("two_tailed_rats", "after_summon")
     calling = [r for r in cs.enemies if r.move_id == "CALL_FOR_BACKUP"]
     assert len(calling) == 1 and calling[0] is cs.enemies[2]
+
+
+def test_a_strike_that_found_less_gold_than_the_amount_is_not_counted_in_full():
+    cs = under("gremlin_merc", "turn_2")                      # one strike read as 20 stolen
+    cs.start_gold = 27
+    cs.player.gold = 0
+    cs.enemies[0].status[StatusId.THIEVERY].records = [[20, 80]]     # four strikes read as the full amount
+    cs.carry_start_gold(cs)
+    assert cs.enemies[0].status[StatusId.THIEVERY].records == [[20, 27]]
+
+
+def test_the_obscura_s_wail_buffs_the_illusion_that_is_waiting_to_wake():
+    cs = at("THE_OBSCURA", "WAIL", hp=40, max_hp=40)
+    cs.revivals = [("PARAFRIGHT", 0)]
+    CombatSimulator(cs).end_turn()
+    parafright = next(e for e in cs.enemies if e.enemy_id == "PARAFRIGHT_0")
+    assert parafright.status_amount(StatusId.STRENGTH) == 3
+
+
+def test_skittish_block_comes_after_every_hit_of_the_card():
+    from sts2_lite.Tests.card.test_card import make_state
+    from sts2_lite.card import Card, CardId
+    from sts2_lite.combat import CombatSimulator
+    from sts2_lite.status import StatusId
+    cs = make_state([Card.create_generated(CardId.DAGGER_SPRAY)], enemy_count=1, enemy_hp=9)
+    cs.enemies[0].apply_status(StatusId.SKITTISH, 6)
+    CombatSimulator(cs).play_card(0, 0)
+    assert (cs.enemies[0].current_hp, cs.enemies[0].block) == (1, 6)
+
+
+def test_a_waiting_illusion_keeps_the_buffs_the_state_before_knew():
+    from sts2_lite.combat import CombatState
+    from sts2_lite.status import StatusId
+    old, new = CombatState(), CombatState()
+    old.revivals = [("PARAFRIGHT", 0, ((StatusId.STRENGTH, 3),))]
+    new.revivals = [("PARAFRIGHT", 0)]
+    new.carry_revival_buffs(old)
+    assert new.revivals == [("PARAFRIGHT", 0, ((StatusId.STRENGTH, 3),))]

@@ -497,13 +497,13 @@ def test_other_exhausts_give_no_drum_energy():
 
 
 # ---------------------------------------------------------------- Howl from Beyond
-def test_howl_hits_all_enemies_for_sixteen_and_twenty_one():
+def test_howl_hits_all_enemies_for_eighteen_and_twenty_four():
     cs = state([howl()], enemies=2); cs.energy = 3
     play(cs)
-    assert hps(cs) == [84, 84] and cs.energy == 0
+    assert hps(cs) == [82, 82] and cs.energy == 0
     cs = state([howl(True)], enemies=2); cs.energy = 3
     play(cs)
-    assert hps(cs) == [79, 79]
+    assert hps(cs) == [76, 76]
 
 def test_howl_goes_to_the_discard_pile_when_played():
     cs = state([howl()]); cs.energy = 3
@@ -516,7 +516,7 @@ def test_howl_in_the_exhaust_pile_plays_at_the_end_of_the_turn():
     for e in cs.enemies:
         e.attack_damage, e.num_attacks = 0, 1
     CombatSimulator(cs).end_turn()
-    assert hps(cs) == [84, 84]
+    assert hps(cs) == [82, 82]
     assert cs.player.exhaust_pile == []
 
 def test_howl_leaves_the_exhaust_pile_after_playing():
@@ -533,7 +533,7 @@ def test_two_howls_in_the_exhaust_pile_both_play():
     cs.player.exhaust_pile = [howl(), howl(True)]
     cs.enemies[0].attack_damage, cs.enemies[0].num_attacks = 0, 1
     CombatSimulator(cs).end_turn()
-    assert hps(cs) == [100 - 16 - 21]
+    assert hps(cs) == [100 - 18 - 24]
 
 def test_howl_end_of_turn_play_can_win_the_fight():
     cs = state([defend()], hp=10)
@@ -554,7 +554,7 @@ def test_howl_burned_by_fiend_fire_hits_at_end_of_turn():
     sim = play(cs)
     assert hps(cs) == [100 - 7]
     sim.end_turn()
-    assert hps(cs) == [100 - 7 - 16]
+    assert hps(cs) == [100 - 7 - 18]
 
 
 # ---------------------------------------------------------------- Not Yet
@@ -593,13 +593,13 @@ def test_pacts_end_hits_all_enemies_with_three_exhausted():
     cs = state([pacts_end()], enemies=2)
     cs.player.exhaust_pile = [strike(), strike(), strike()]
     play(cs)
-    assert hps(cs) == [83, 83] and cs.energy == 3
+    assert hps(cs) == [82, 82] and cs.energy == 3
 
-def test_pacts_end_upgraded_deals_twenty_three():
+def test_pacts_end_upgraded_deals_twenty_four():
     cs = state([pacts_end(True)], enemies=2)
     cs.player.exhaust_pile = fresh(5)
     play(cs)
-    assert hps(cs) == [77, 77]
+    assert hps(cs) == [76, 76]
 
 def test_pacts_end_does_not_count_itself_or_the_discard_pile():
     cs = state([pacts_end()])
@@ -624,7 +624,7 @@ def test_pacts_end_uses_strength():
     cs = state([pacts_end()]); cs.player.exhaust_pile = fresh(3)
     cs.player.apply_status(StatusId.STRENGTH, 3)
     play(cs)
-    assert hps(cs) == [100 - 20]
+    assert hps(cs) == [100 - 21]
 
 
 # ---------------------------------------------------------------- Conflagration

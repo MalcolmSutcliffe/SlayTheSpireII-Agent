@@ -169,6 +169,7 @@ def owl_magistrate(ascension : int) -> MoveTable:
 BOT_CODES = {"ZAPBOT": 1, "STABBOT": 2, "GUARDBOT": 3, "NOISEBOT": 4}
 AGGRO_BOTS, DEFENSE_BOTS = ("ZAPBOT", "STABBOT"), ("GUARDBOT", "NOISEBOT")
 FABRICATOR_TEAM = 4
+BOT_SLOTS = ("bot1", "bot2", "fabricator", "bot3", "bot4")
 
 
 def _make_bot(enemy, combat, options):
@@ -179,13 +180,19 @@ def _make_bot(enemy, combat, options):
     enemy.counter = BOT_CODES[bot]
     enemies = combat.combat_state.enemies
     bot_enemy = Enemy.spawn(bot, 0, combat.combat_state.ascension)
-    # GetNextSlot: the encounter's slots run bot1, bot2, fabricator, bot3, bot4 from left to right and a new bot takes the first free one
+    # GetNextSlot: the encounter's slots run bot1, bot2, fabricator, bot3, bot4 from left to right and a new bot takes the first free one;
+    # the slots are not on the bridge (carried from the state before), so bots met without a name are taken to fill the slots from the left of their side
     home = enemies.index(enemy) if enemy in enemies else len(enemies)
-    left, right = home, len(enemies) - home - 1
-    if left < 2:
-        at = left
-    elif right < 2:
-        at = home + 1 + right
+    enemy.slot_name = enemy.slot_name or "fabricator"
+    left_names, right_names = iter(BOT_SLOTS[:2]), iter(BOT_SLOTS[3:])
+    for i, e in enumerate(enemies):
+        if e.slot_name is None:
+            e.slot_name = next(left_names if i < home else right_names, None)
+    used = {e.slot_name for e in enemies}
+    free = [name for name in BOT_SLOTS if name not in used]
+    if free:
+        bot_enemy.slot_name = free[0]
+        at = sum(1 for e in enemies if e.slot_name in BOT_SLOTS and BOT_SLOTS.index(e.slot_name) < BOT_SLOTS.index(bot_enemy.slot_name))
     else:
         at = len(enemies)
     combat.summon(bot_enemy, at=at)
@@ -241,7 +248,7 @@ def guardbot(ascension : int) -> MoveTable:
 def _noise(enemy, combat):
     player = combat.combat_state.player
     player.discard_pile.append(Card.create(CardId.DAZED))
-    player.insert_into_draw_pile(Card.create(CardId.DAZED))
+    player.insert_into_draw_pile(Card.create(CardId.DAZED), by_player=False)
 
 
 def noisebot(ascension : int) -> MoveTable:

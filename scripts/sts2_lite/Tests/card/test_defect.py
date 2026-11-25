@@ -659,6 +659,134 @@ def test_rocket_punch_discount_lasts_until_it_is_played():
     assert next(c for c in cs.player.hand if c.card_id == CardId.ROCKET_PUNCH).energy_cost == 1
 
 
+def test_flutter_halves_only_the_first_hit_of_a_multi_hit_attack():
+    cs = state([gen(CardId.BARRAGE, True)], hp=25)
+    cs.player.orbs = [orbs.Orb(orbs.PLASMA), orbs.Orb(orbs.LIGHTNING)]
+    cs.enemies[0].apply_status(StatusId.FLUTTER, 1)
+    play(cs)
+    assert hp(cs) == 25 - 3 - 7             # live: Barrage+ on a Thieving Hopper took it from 25 to 15
+
+
+def test_a_reloaded_state_keeps_the_cards_played_this_turn_for_echo_form():
+    cs = state([gen(CardId.DEFEND_DEFECT), gen(CardId.DEFEND_DEFECT)])
+    cs.player.apply_status(StatusId.ECHO_FORM, 1)
+    play(cs)                                        # the first card of the turn: played twice
+    assert cs.player.series_this_turn == 1
+    again = state([gen(CardId.DEFEND_DEFECT)])      # the bridge state read after it: no history
+    again.player.apply_status(StatusId.ECHO_FORM, 1)
+    again.carry_turn_counters(cs)
+    block = again.player.block
+    play(again)
+    assert again.player.block - block == 5          # not doubled again
+
+
+def test_the_game_s_clarity_power_is_the_clarity_extract_status():
+    from sts2_lite.status import status_id_of
+    assert status_id_of("CLARITY_POWER") is StatusId.CLARITY_EXTRACT
+
+
+def test_the_game_s_shackling_potion_power_is_the_dark_shackles_status():
+    from sts2_lite.status import status_id_of
+    assert status_id_of("SHACKLING_POTION_POWER") is StatusId.DARK_SHACKLES
+
+
+def test_a_glam_replay_the_fight_already_used_is_not_back_after_a_reload():
+    from sts2_lite.card import EnchantmentId
+    glam = Card.create_generated(CardId.DEFEND_DEFECT)
+    glam.enchantment, glam.enchant_amount = EnchantmentId.GLAM, 1
+    glam._keywords = glam._mask | 0x0 | __import__("sts2_lite.card.constants", fromlist=["_REPLAY"])._REPLAY
+    cs = state([glam, gen(CardId.DEFEND_DEFECT)])
+    play(cs)
+    assert cs.glam_spent == [(CardId.DEFEND_DEFECT, False)]
+    block = cs.player.block
+    assert block == 10                              # played twice: Glam's Replay
+    reloaded = state([])
+    again = Card.create_generated(CardId.DEFEND_DEFECT)
+    again.enchantment, again.enchant_amount = EnchantmentId.GLAM, 1
+    again._keywords = again._mask | __import__("sts2_lite.card.constants", fromlist=["_REPLAY"])._REPLAY      # the game still lists it
+    reloaded.player.hand = [again]
+    reloaded.carry_spent_glam(cs)
+    play(reloaded)
+    assert reloaded.player.block == 5               # once
+
+
+def test_a_card_the_game_made_ethereal_is_ethereal_after_a_reload():
+    raw = {"index": 0, "id": "DELAY", "name": "Delay", "type": "Skill", "cost": "2", "star_cost": None, "description": "Ethereal. Gain 7 Block. Next turn, gain [energy].",
+           "target_type": "Self", "can_play": True, "unplayable_reason": None, "is_upgraded": False, "generated": False, "enchantment": None, "keywords": []}
+    assert Card.from_dict(raw).ethereal
+    plain = {**raw, "description": "Gain 11 Block. Next turn, gain [energy]."}
+    assert not Card.from_dict(plain).ethereal
+    tip = {**raw, "id": "EIDOLON", "name": "Eidolon", "description": "Exhaust your hand. Ethereal cards in your Exhaust Pile return."}      # a hover tip names Ethereal, the card is not
+    assert not Card.from_dict(tip).ethereal
+
+
+def test_a_reloaded_state_keeps_how_many_cards_void_form_has_made_free():
+    cs = state([gen(CardId.DEFEND_DEFECT), gen(CardId.DEFEND_DEFECT), gen(CardId.DEFEND_DEFECT)])
+    cs.player.apply_status(StatusId.VOID_FORM, 2)
+    cs.player.status[StatusId.VOID_FORM].records = [[0]]
+    sim = sim_of(cs)
+    sim.play_card(0, 0)
+    sim.play_card(0, 0)
+    again = state([gen(CardId.DEFEND_DEFECT)])          # the bridge state read after two plays: the power's count is not in it
+    again.player.apply_status(StatusId.VOID_FORM, 2)
+    again.carry_turn_counters(cs)
+    assert again.player.hand[0].current_cost(again.player) == 1
+
+
+def test_chill_channels_a_frost_for_each_enemy():
+    cs = state([gen(CardId.CHILL)], enemies=3, slots=5)
+    play(cs)
+    assert kinds(cs) == [orbs.FROST] * 3
+
+
+def test_dualcast_second_evoke_hits_the_waterfall_giant_that_just_swelled():
+    from sts2_lite.status import GIANT_ABOUT_TO_BLOW_HP, StatusInstance
+    cs = state([gen(CardId.DUALCAST)], hp=5)
+    cs.enemies[0].enemy_id = "WATERFALL_GIANT_0"
+    cs.enemies[0].status[StatusId.STEAM_ERUPTION] = StatusInstance(StatusId.STEAM_ERUPTION, 51)
+    cs.player.orbs = [orbs.Orb(orbs.LIGHTNING)]
+    play(cs)
+    assert hp(cs) == GIANT_ABOUT_TO_BLOW_HP - orbs.LIGHTNING_EVOKE
+
+
+def test_voltaic_count_is_read_from_its_text_and_carried():
+    from sts2_lite.combat import CombatState
+    cs = state([gen(CardId.VOLTAIC)])
+    cs.adopt_lightning_channeled([{"id": "VOLTAIC", "description": "Channel Lightning equal to the Lightning already Channeled this combat. (Channel 2 Lightning) Exhaust."}])
+    assert cs.player.lightning_channeled == 2
+    fresh = state([gen(CardId.VOLTAIC)])
+    fresh.carry_combat_counters(cs)
+    assert fresh.player.lightning_channeled == 2
+
+
+def test_genetic_algorithm_growth_is_read_from_its_text():
+    cs = state([Card.from_dict({"id": "GENETIC_ALGORITHM", "name": "Genetic Algorithm", "type": "Skill", "cost": "1", "target_type": "Self", "can_play": True, "unplayable_reason": None, "is_upgraded": False, "keywords": [],
+                                "description": "Gain 4 Block. Permanently increase this card's Block by 3. Exhaust."})])
+    cs.player._read_growing_cards()
+    assert cs.player.hand[0].bonus_damage == 3
+    play(cs)
+    assert cs.player.block == 4
+
+
+def test_claw_growth_read_from_the_print_ignores_what_miniature_cannon_adds():
+    cs = state([Card.from_dict({"id": "CLAW", "name": "Claw+", "type": "Attack", "cost": "0", "target_type": "AnyEnemy", "can_play": True, "unplayable_reason": None,
+                                "is_upgraded": True, "keywords": [], "description": "Deal 5 damage. Increase the damage of ALL Claw cards by 3 this combat."})])
+    cs.player.relics[RelicId.MINIATURE_CANNON] = RelicInstance(RelicId.MINIATURE_CANNON)
+    cs.player.apply_status(StatusId.WEAK, 1)
+    cs.player._read_growing_cards()
+    assert cs.player.hand[0].bonus_damage == 0          # (4 + 3 from the Cannon) * 0.75 = 5
+
+
+def test_genetic_algorithm_growth_read_from_a_print_with_frail_and_dexterity():
+    raw = {"id": "GENETIC_ALGORITHM", "name": "Genetic Algorithm", "type": "Skill", "cost": "1", "target_type": "Self", "can_play": True, "unplayable_reason": None,
+           "is_upgraded": False, "keywords": [], "description": "Gain 9 Block. Permanently increase this card's Block by 3. Exhaust."}
+    cs = state([Card.from_dict(raw)])
+    cs.player.apply_status(StatusId.DEXTERITY, 6)
+    cs.player.apply_status(StatusId.FRAIL, 1)
+    cs.player._read_growing_cards()
+    assert cs.player.hand[0].bonus_damage == 6            # 1 + 6 + 6 Dexterity = 13, times 0.75 = 9
+
+
 def test_a_genetic_algorithm_of_the_deck_counts_a_permanent_growth_but_one_made_in_the_fight_does_not():
     card = Card.create_copy(gen(CardId.GENETIC_ALGORITHM))
     card.generated = False

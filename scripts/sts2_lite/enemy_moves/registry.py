@@ -107,6 +107,7 @@ MOVE_TABLES = {
     "SOUL_NEXUS": soul_nexus,
     "MECHA_KNIGHT": mecha_knight,
     "FLAIL_KNIGHT": flail_knight,
+    "MYSTERIOUS_KNIGHT": flail_knight,      # a Flail Knight with more Strength and Plating
     "SPECTRAL_KNIGHT": spectral_knight,
     "MAGI_KNIGHT": magi_knight,
 }
@@ -129,6 +130,7 @@ GAME_MOVE_ALIASES = {
     "THE_OBSCURA": {"SAIL_MOVE": "WAIL"},       # the game's own spelling
     "TURRET_OPERATOR": {"UNLOAD_MOVE_2": "UNLOAD_2"},
     "FLAIL_KNIGHT": {"FLAIL_MOVE": "FLAIL", "RAM_MOVE": "RAM"},
+    "MYSTERIOUS_KNIGHT": {"FLAIL_MOVE": "FLAIL", "RAM_MOVE": "RAM"},
     "MAGI_KNIGHT": {"RAM_MOVE": "RAM"},
 }
 

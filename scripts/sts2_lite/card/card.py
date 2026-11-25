@@ -162,12 +162,21 @@ class Card:
         new_card.generated = bool(card.get("generated"))
         if card.get("card_keywords") is not None:       # CardModel.Keywords; older bridges only send hover tips
             new_card._keywords = keyword_mask(CardKeyword[k.upper()] for k in card["card_keywords"] if k.upper() in CardKeyword.__members__)
+        elif new_card.is_upgraded:        # no keyword list from the game: an upgrade that adds or removes a keyword (Hologram+ no longer exhausts) changes the card's canonical ones
+            keyword, removed = UPGRADE_KEYWORD.get(new_card.card_id), UPGRADE_REMOVED_KEYWORD.get(new_card.card_id)
+            if keyword or removed:
+                new_card._keywords = (new_card._mask | (keyword or 0)) & ~(removed or 0)
+        if card.get("card_keywords") is None and re.search(r"(?:^|\.\s)Ethereal\.", card.get("description") or "") and not new_card._mask & _ETHEREAL:
+            new_card._keywords = new_card._mask | _ETHEREAL        # given in the fight (Sculpting Strike, Ghost Seed, Music Box, Call of the Void): the text starts with it
+        if re.match(r"Sly\.", card.get("description") or "") and not new_card._mask & _SLY:
+            new_card._keywords = new_card._mask | _SLY      # Hand Trick gave it for this turn: the text starts with it
+            new_card.turn_keywords |= _SLY
         if card.get("enchantment"):
             new_card._read_enchantment(card["enchantment"])
             if new_card.enchantment == EnchantmentId.SOWN and "Gain" not in (card.get("description") or ""):
                 new_card.enchant_amount = 0     # spent: the game keeps the enchantment (amount 1) but drops its text
         new_card.bound = any(k.get("name") == "Bound" for k in card.get("keywords") or ())      # Chains of Binding shows as a keyword
-        if new_card.bound and card.get("unplayable_reason") == "BlockedByHook":
+        if new_card.bound and "BlockedByHook" in (card.get("unplayable_reason") or ""):
             new_card.is_unplayable = False              # only because a Bound card was played this turn: the simulator knows that itself
         if new_card.card_id == CardId.STOMP and new_card.energy_cost < 3:
             new_card.restore_cost = 3           # the shown cost already includes this turn's Attacks
@@ -175,6 +184,9 @@ class Card:
             new_card.restore_cost = 3           # and Pinpoint's this turn's Skills
         match = re.search(r"Deals?\s+(\d+)", card.get("description") or "")
         new_card.shown_damage = int(match.group(1)) if match else None
+        if new_card.card_id == CardId.GENETIC_ALGORITHM:        # "Gain 4 Block": the block it has grown to (1 plus 3 (4) a play)
+            block = re.search(r"Gain\s+(\d+)\s+Block", card.get("description") or "")
+            new_card.shown_damage = int(block.group(1)) if block else None
         if new_card.card_id == CardId.WITHER:       # "Wither+2": the damage on it is 3 for every step
             damage = re.search(r"(\d+)\s+damage", card.get("description") or "")
             new_card.wither_level = max(0, int(damage.group(1)) // WITHER_DAMAGE - 1) if damage else 0
@@ -717,6 +729,8 @@ class Card:
         elif enchantment == EnchantmentId.MOMENTUM:
             self.enchant_bonus += amount
         elif enchantment == EnchantmentId.GLAM:
+            if self._mask & _REPLAY:                        # (the replay itself comes through here once more)
+                combat.combat_state.glam_spent.append((self.card_id, self.is_upgraded))      # a reload from the game does not know it
             self._keywords = self._mask & ~_REPLAY          # Replay is spent
         elif enchantment == EnchantmentId.INKY:             # Inky.OnPlay: 1 Weak on the target (every enemy for an all-enemies card)
             from sts2_lite.card.effects import _weak

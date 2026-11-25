@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from sts2_lite import rng
 from sts2_lite.helpers import enemy_at, living_enemies
-from sts2_lite.necrobinder import apply_doom, create_souls, doom_kill, doomed, kill_osty, osty_attack, summon
+from sts2_lite.necrobinder import after_debuff, apply_doom, create_souls, doom_kill, doomed, kill_osty, osty_attack, summon
 from sts2_lite.osty import heal_osty, osty_alive
 from sts2_lite.status import StatusId, is_debuff
 
@@ -94,7 +94,7 @@ def play_grave_warden(card : Card, combat : CombatSimulator, target_index=0, is_
 def play_graveblast(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     _attack(combat, _damage(card, is_upgraded), enemy_at(combat, target_index))
     discard = _player(combat).discard_pile
-    combat.request_choice("to_hand", list(range(len(discard))), "discard", 1, card)
+    combat.request_choice("to_hand_exact", list(range(len(discard))), "discard", 1, card)       # CardSelectorPrefs(prompt, 1): exactly one
 
 def play_invoke(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     player = _player(combat)
@@ -214,12 +214,12 @@ def play_dirge(card : Card, combat : CombatSimulator, target_index=0, is_upgrade
     create_souls(combat, x, upgraded=is_upgraded)
 
 def play_dredge(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
-    """Up to 3 cards of the discard pile return to the hand."""
+    """Exactly 3 cards of the discard pile (all of them when fewer) return to the hand."""
     player = _player(combat)
     discard = player.discard_pile
     count = min(3, 10 - len(player.hand), len(discard))
     if count > 0:
-        combat.request_choice("to_hand", list(range(len(discard))), "discard", count, card)
+        combat.request_choice("to_hand_exact", list(range(len(discard))), "discard", count, card)       # CardSelectorPrefs(prompt, 3): exactly 3, not up to 3
 
 def play_enfeebling_touch(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     temp_strength(enemy_at(combat, target_index), StatusId.ENFEEBLING_TOUCH, 11 if is_upgraded else 8, -1, combat)
@@ -346,7 +346,10 @@ def play_hang(card : Card, combat : CombatSimulator, target_index=0, is_upgraded
     target = enemy_at(combat, target_index)
     _attack(combat, _damage(card, is_upgraded), target)
     if target.current_hp > 0:
-        target.apply_status(StatusId.HANG, max(2, target.status_amount(StatusId.HANG)))
+        before = target.status_amount(StatusId.HANG)
+        target.apply_status(StatusId.HANG, max(2, before))
+        if target.status_amount(StatusId.HANG) > before:
+            after_debuff(combat, target, StatusId.HANG)        # Hang is a debuff the player applied (Sleight of Flesh, Shroud)
 
 def play_misery(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     """Every other enemy gets the debuffs the target had before the hit."""

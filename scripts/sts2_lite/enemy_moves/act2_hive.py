@@ -143,12 +143,27 @@ def louse_progenitor(ascension : int) -> MoveTable:
 
 
 def _lay_eggs(enemy, combat):
-    """Three Tough Eggs, as many as there are free slots (five). They stand in slot order, the newest to the left, and
-    every egg's id is its position among the eggs, as the bridge reports it."""
+    """Three Tough Eggs, each in the last free encounter slot (egg1..egg5, the Ovicopter keeps its own). The line runs in slot order
+    and every egg's id is its position among the eggs, as the bridge reports it. Slots are not on the bridge, so enemies met
+    without one are taken to stand in the rightmost egg slots, in line order."""
     from sts2_lite.enemy import Enemy
     cs = combat.combat_state
-    for _ in range(min(3, EGG_SLOTS - sum(e.enemy_id.startswith("TOUGH_EGG_") for e in cs.enemies))):
-        combat.summon(Enemy.spawn("TOUGH_EGG", 0, cs.ascension), front=True)
+    names = [f"egg{i}" for i in range(1, EGG_SLOTS + 1)]
+    others = [e for e in cs.enemies if e is not enemy and not e.enemy_id.startswith("OVICOPTER")]
+    free_names = [n for n in names if n not in {e.slot_name for e in others if e.slot_name}]
+    unnamed = [e for e in others if not e.slot_name]
+    for e, name in zip(unnamed, free_names[len(free_names) - len(unnamed):] if unnamed else []):
+        e.slot_name = name
+    used = {e.slot_name for e in others}
+    for _ in range(3):
+        free = [n for n in names if n not in used]
+        if not free:
+            break
+        egg = Enemy.spawn("TOUGH_EGG", 0, cs.ascension)
+        egg.slot_name = free[-1]
+        used.add(egg.slot_name)
+        at = sum(1 for e in cs.enemies if e.slot_name in names and names.index(e.slot_name) < names.index(egg.slot_name))
+        combat.summon(egg, at=at)
     for i, egg in enumerate(e for e in cs.enemies if e.enemy_id.startswith("TOUGH_EGG_")):
         egg.enemy_id, egg.slot = f"TOUGH_EGG_{i}", i
 

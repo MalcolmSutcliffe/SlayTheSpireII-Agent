@@ -520,6 +520,11 @@ def test_touch_of_insanity_makes_the_chosen_card_free_for_the_combat():
     every = cs.player.hand + cs.player.draw_pile + cs.player.discard_pile
     assert [c.energy_cost for c in every if c.card_id == CardId.BARRICADE] == [0]
 
+def test_touch_of_insanity_does_not_offer_a_card_that_is_already_free():
+    free = skill(CardId.BARRICADE, 3); free.energy_cost = 0
+    cs = solo(PotionId.TOUCH_OF_INSANITY, hand=[free, strike(), skill(CardId.BARRICADE, 3)]); drink(cs)
+    assert cs.pending_choice.indices == [1, 2]
+
 def test_liquid_memories_returns_a_discarded_card_for_free_this_turn():
     cs = solo(PotionId.LIQUID_MEMORIES, hand=[]); cs.player.discard_pile = [skill(CardId.BARRICADE, 3), strike()]; drink(cs)
     sim = CombatSimulator(cs)

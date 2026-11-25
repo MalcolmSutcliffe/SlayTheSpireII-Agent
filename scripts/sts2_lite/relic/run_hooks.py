@@ -254,8 +254,12 @@ def rest_healed(run):
         run.hp += 5
 
 
+GIRYA_LIFTS = 3
+
 def rest_extra_options(run) -> list[str]:
     names = [name for relic, name in (("SHOVEL", "DIG"), ("MEAT_CLEAVER", "COOK"), ("PAELS_GROWTH", "CLONE")) if run.has_relic(relic)]
+    if any(r.get("id") == "GIRYA" and (r.get("counter") or 0) < GIRYA_LIFTS for r in run.relics):        # Girya.TryModifyRestSiteOptions: Lift, at most 3 times
+        names.append("LIFT")
     if any(c["id"] == "BYRDONIS_EGG" for c in run.deck):         # ByrdonisEgg.TryModifyRestSiteOptions: the quest card adds HATCH
         names.append("HATCH")
     return names

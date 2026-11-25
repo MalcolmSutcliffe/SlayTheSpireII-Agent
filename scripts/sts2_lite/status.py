@@ -304,7 +304,8 @@ INSTANCED_TEXT = {StatusId.TORIC_TOUGHNESS : r"(\d+)\D{0,20}?Block"}
 AUTOMATION_CARDS, PANACHE_CARDS = 10, 5
 ROLLING_BOULDER_STEP = 5
 
-GAME_NAMES = {"RADIANCE" : StatusId.RADIANT_TINCTURE}       # statuses the game names differently from the sim (the id the game sends, without "_POWER")
+GAME_NAMES = {"RADIANCE" : StatusId.RADIANT_TINCTURE, "CLARITY" : StatusId.CLARITY_EXTRACT,
+              "SHACKLING_POTION" : StatusId.DARK_SHACKLES}       # the same temporary Strength loss as the card       # statuses the game names differently from the sim (the id the game sends, without "_POWER")
 
 
 def status_id_of(game_id : str) -> StatusId:
@@ -886,8 +887,6 @@ def _entropy_on_turn_start(combat : CombatSimulator, owner : Creature, amount : 
     if _own(combat, owner):
         combat.request_transform(amount)
 
-AXEBOT_RESPAWN_MAX_HP = 10
-
 def _stock_on_death(combat : CombatSimulator, owner : Creature, amount : int):
     # StockPower.AfterDeath: a new Axebot in the same place with one life fewer, opening with Boot Up
     from sts2_lite.enemy import Enemy     # enemy.py imports this module
@@ -895,7 +894,8 @@ def _stock_on_death(combat : CombatSimulator, owner : Creature, amount : int):
     new = Enemy.spawn(monster, int(slot), combat.combat_state.ascension)
     if amount - 1 > 0:
         new.status[StatusId.STOCK] = StatusInstance(StatusId.STOCK, amount - 1)
-    bonus = AXEBOT_RESPAWN_MAX_HP * (2 - (amount - 1))     # Axebot.RespawnMaxHpBonus: +10 Max HP for each life used
+    # Axebot.RespawnMaxHpBonus: 10 Max HP for every life used, read once the new Axebot's StockAmount is set (captured: 76 -> 80, then 80 -> 91)
+    bonus = 10 * (3 - amount)
     new.max_hp += bonus
     new.current_hp += bonus
     combat.summon(new, at=getattr(owner, "last_index", None))

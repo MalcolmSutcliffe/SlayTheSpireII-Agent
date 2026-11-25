@@ -24,9 +24,11 @@ def _attack(combat : CombatSimulator, base : int, target : Creature, hits : int 
     if card is not None and card.card_id is CardId.SHIV:
         base += shiv_bonus(owner)
     recompute = None
-    if hits > 1 and RelicId.HAND_DRILL in owner.relics:     # a broken block makes later hits Vulnerable
+    if hits > 1 and (RelicId.HAND_DRILL in owner.relics or StatusId.FLUTTER in target.status):     # a broken block makes later hits Vulnerable; Flutter halves only the hits it is there for
         recompute = lambda: combat.calculate_damage(base, owner, target)
     target.apply_attack_damage(combat.calculate_damage(base, owner, target), owner, hits, recompute)
+    if target.current_hp <= 0 and StatusId.STEAM_ERUPTION in target.status:
+        combat.resolve_deaths()     # the Waterfall Giant swells the moment it dies: what the card does next (Vulnerable, a second evoke) reaches it
 
 def shiv_bonus(player) -> int:
     """AccuracyPower and PhantomBladesPower (ModifyDamageAdditive): Shivs hit harder; Phantom Blades only until a Shiv play has finished this turn."""

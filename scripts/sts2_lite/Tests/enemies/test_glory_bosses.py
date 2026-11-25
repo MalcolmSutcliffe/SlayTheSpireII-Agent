@@ -5,7 +5,7 @@ import pytest
 from sts2_lite import enemy as enemy_module
 from sts2_lite import rng
 from sts2_lite.card import Card, CardId
-from sts2_lite.combat import CombatSimulator
+from sts2_lite.combat import CombatSimulator, CombatState
 from sts2_lite.enemy_moves import MOVE_TABLES
 from sts2_lite.status import StatusId, StatusInstance
 from sts2_lite.Tests.enemies.test_bridge_moves import attack, raw_enemy
@@ -420,3 +420,34 @@ def test_aeonglass_tier_three_withers_hurt_for_nine_and_the_next_one_is_made_at_
     sim.end_turn()
     assert cs.player.current_hp <= hp - 9
     assert Card.create_wither(sim.wither_level()).wither_level == 2
+
+def test_a_reloaded_nemesis_knows_its_turn_from_the_intangible_it_still_holds():
+    from sts2_lite.enemy import Enemy
+    cs = subject("PHASE3_LACERATE", status_list=[status("NEMESIS"), status("INTANGIBLE")], hp=300, max_hp=300)
+    assert cs.enemies[0].status[StatusId.NEMESIS].records == [[1]]          # the bridge sends no flag: Intangible on means it just gave it
+    cs = subject("PHASE3_LACERATE", status_list=[status("NEMESIS")], hp=300, max_hp=300)
+    assert cs.enemies[0].status[StatusId.NEMESIS].records == [[0]]
+
+def test_the_battleworn_dummy_counts_its_turns_down_and_escapes_with_the_last():
+    import json
+    from data_paths import DATA
+    from agents.verify import compare
+    fixture = json.load(open(DATA / "search" / "battleworn_dummy_limit.json"))
+    cs = CombatState.from_dict(fixture["before"])
+    sim = CombatSimulator(cs)
+    sim.perform_action(fixture["actions"][0])
+    assert compare(cs, CombatState.from_dict(fixture["after"]), random_step=True) == []
+    limit = cs.enemies[0].status[StatusId.BATTLEWORN_DUMMY_TIME_LIMIT]
+    limit.amount = 1
+    sim.perform_action({"action": "end_turn"})
+    assert cs.enemies == [] and sim.is_over
+
+def test_a_fabricator_bot_takes_the_first_free_slot_and_stands_in_slot_order():
+    import json
+    from data_paths import DATA
+    fixture = json.load(open(DATA / "search" / "fabricator_bot_slots.json"))
+    cs = CombatState.from_dict(fixture["before"])
+    cs.enemies[0].slot_name = "bot2"                    # the Zapbot stands in the second slot: the first is free (the slots are not on the bridge)
+    cs.enemies[1].counter = 0
+    CombatSimulator(cs).perform_action(fixture["actions"][0])
+    assert [e.slot_name for e in cs.enemies] == ["bot1", "bot2", "fabricator"]

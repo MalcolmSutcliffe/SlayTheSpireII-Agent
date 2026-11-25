@@ -157,3 +157,12 @@ def test_stone_humidifier_after_resting():
     m = run.max_hp
     H.rest_healed(run)
     assert run.max_hp == m + 5
+
+
+def test_girya_adds_lift_to_a_rest_site_until_it_has_been_lifted_three_times():
+    from types import SimpleNamespace
+    from sts2_lite.relic import run_hooks
+    def run(counter):
+        return SimpleNamespace(relics=[{"id": "GIRYA", "counter": counter}], deck=[], has_relic=lambda rid: rid == "GIRYA")
+    assert "LIFT" in run_hooks.rest_extra_options(run(0)) and "LIFT" in run_hooks.rest_extra_options(run(2))
+    assert "LIFT" not in run_hooks.rest_extra_options(run(3))

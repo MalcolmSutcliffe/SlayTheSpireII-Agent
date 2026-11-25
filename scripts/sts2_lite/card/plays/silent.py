@@ -274,7 +274,7 @@ def play_pounce(card : Card, combat : CombatSimulator, target_index=0, is_upgrad
 def play_precise_cut(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     """13 (16) damage, 2 less for every other card in the hand."""
     damage = (16 if is_upgraded else 13) - 2 * len(combat.combat_state.player.hand)
-    _single_hit(card, combat, target_index, is_upgraded, damage=max(0, damage))
+    _single_hit(card, combat, target_index, is_upgraded, damage=damage)        # CalculatedDamageVar: Strength is added to the negative number, and only the total is floored at 0
 
 def play_reflex(card : Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     combat.combat_state.player.draw_cards(3 if is_upgraded else 2)

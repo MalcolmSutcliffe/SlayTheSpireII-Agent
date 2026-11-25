@@ -36,6 +36,8 @@ class Enemy(Creature):
     move_id : str | None = None
     move_streak : int = 1    # times in a row the current move has been chosen
     damage_candidates : set[int] | None = None     # every base damage that shows as the intent (Weak and Strength truncate)
+    combat_id : int | None = None       # the game's id of the creature: stable for the whole fight
+    slot_name : str | None = None       # the encounter slot it stands in (Two-Tailed Rats: a new rat takes the last free one)
     slot : int = 0           # position among enemies of its kind (the number in its entity id)
     after_stun : str | None = None    # the move to perform after the STUNNED move (set while move_id == STUNNED)
     counter : int = 0                 # Knowledge Demon: curses cast so far (picks the set offered and when the casting stops)
@@ -72,6 +74,9 @@ class Enemy(Creature):
         for s in enemy["status"]:
             e.status[status_id_of(s["id"])] = StatusInstance.from_dict(s)
 
+        nemesis = e.status.get(StatusId.NEMESIS)
+        if nemesis is not None and not nemesis.records:
+            nemesis.records.append([1 if StatusId.INTANGIBLE in e.status else 0])      # the bridge does not send the flag: the Intangible it gave is still on
         if StatusId.MINION in e.status:
             e.is_minion = True
         if StatusId.SKITTISH in e.status and e.block > 0:
@@ -83,6 +88,7 @@ class Enemy(Creature):
 
         monster, _, number = e.enemy_id.rpartition("_")
         e.slot = int(number) if number.isdigit() else 0
+        e.combat_id = enemy.get("combat_id")
         table = MOVE_TABLES.get(monster)
         if table is not None:
             e.moves = table(ascension)
@@ -264,6 +270,7 @@ class Enemy(Creature):
         new_e.move_streak = enemy.move_streak
         new_e.used_moves = set(enemy.used_moves)
         new_e.slot = enemy.slot
+        new_e.combat_id, new_e.slot_name = enemy.combat_id, enemy.slot_name
         new_e.after_stun = enemy.after_stun
         new_e.off_balance = enemy.off_balance
         new_e.counter = enemy.counter
@@ -315,10 +322,10 @@ class Enemy(Creature):
                     player.discard_pile.append(Card.create(card_id))
             for card_id, count in move.hand_cards:
                 for _ in range(count):
-                    player.add_to_hand(Card.create(card_id))
+                    player.add_to_hand(Card.create(card_id), by_player=False)
             for card_id, count in move.draw_cards:
                 for _ in range(count):
-                    player.insert_into_draw_pile(Card.create(card_id))
+                    player.insert_into_draw_pile(Card.create(card_id), by_player=False)
             if move.summon is not None:
                 combat.summon(Enemy.spawn(*move.summon, combat.combat_state.ascension), front=True)
             for monster, slot in move.summons:
@@ -326,6 +333,9 @@ class Enemy(Creature):
             for status_id, amount in move.team_status:
                 for ally in combat.combat_state.enemies:
                     ally.apply_status(status_id, amount)
+                cs = combat.combat_state
+                for i, (monster, slot, *kept) in enumerate(cs.revivals):     # an Illusion waiting to wake is still a teammate: the buff stays on it
+                    cs.revivals[i] = (monster, slot, (*(kept[0] if kept else ()), (status_id, amount)))
             if move.heal:
                 self.current_hp = min(self.max_hp, self.current_hp + move.heal)
             if move.effect is not None:

@@ -15,6 +15,8 @@ SINGLE_STACK = frozenset({StatusId.SMOGGY})
 REACTIVE_STATUSES = frozenset({StatusId.ASLEEP, StatusId.SHRIEK, StatusId.BURROWED, StatusId.PERSONAL_HIVE, StatusId.CURL_UP, StatusId.SLUMBER, StatusId.FLUTTER})
 
 
+skittish_pending : list | None = None      # while a card plays: the Skittish enemies that were hit and gain their block after it
+
 class Creature:
     max_hp : int
     current_hp : int
@@ -55,6 +57,12 @@ class Creature:
         return True
 
     def lose_hp(self, hp_loss : int):
+        shell = self.status.get(StatusId.HARDENED_SHELL)
+        if shell is not None and hp_loss > 0:       # HardenedShellPower caps every loss of the turn, an unblockable one (Capture Spirit, Poison) too
+            lost = shell.records[0][0] if shell.records else 0
+            hp_loss = max(0, min(hp_loss, shell.amount - lost))
+            if hp_loss:
+                shell.records = [[lost + hp_loss]]
         if hp_loss > 0 and StatusId.BUFFER in self.status and self._buffered():
             return
         if hp_loss >= 1 and StatusId.INTANGIBLE in self.status:
@@ -112,11 +120,16 @@ class Creature:
             if StatusId.FLAME_BARRIER in self.status:       # after the hit, unlike Thorns
                 sender.apply_damage(self.status[StatusId.FLAME_BARRIER].amount, self)
         if first_attack and StatusId.SKITTISH in self.status:
-            self.apply_block(self.status[StatusId.SKITTISH].amount)
+            if skittish_pending is not None:
+                skittish_pending.append(self)       # SkittishPower.AfterAttack: once the whole attack (every hit of the card) is done
+            else:
+                self.apply_block(self.status[StatusId.SKITTISH].amount)
 
     def apply_damage(self, damage: int, dealer : Creature | None = None, powered : bool = False):
         """`dealer`: who deals it (player relics react); `powered`: an attack (ValueProp.IsPoweredAttack)."""
         if damage <= 0:
+            if powered and dealer is not None and dealer is not self and self.current_hp > 0 and self.status:
+                self._after_damage(0, False, powered, dealer)       # a 0-damage attack (Body Slam without Block) is still a hit: Curl Up, Personal Hive and the rest answer it
             return
         if StatusId.HARD_TO_KILL in self.status:
             damage = min(damage, self.status[StatusId.HARD_TO_KILL].amount)       # ModifyDamageCap; also caps what block absorbs
@@ -136,6 +149,7 @@ class Creature:
                 self.block -= damage
                 self.damage_taken += damage
                 self._reflect(damage, powered, dealer)
+                self._reaper_form(dealer, powered, taken_before)        # AfterDamageGiven runs for blocked hits too (TotalDamage)
                 self._after_damage(0, False, powered, dealer)
                 return
             damage -= self.block
@@ -151,12 +165,15 @@ class Creature:
             after_damage_given(dealer, self, broken)
         if powered and dealer is not None and hp_before > self.current_hp and StatusId.PAPER_CUTS in dealer.status:
             self.lose_max_hp(dealer.status[StatusId.PAPER_CUTS].amount)      # PaperCutsPower.AfterDamageGiven
+        self._reaper_form(dealer, powered, taken_before)
+        if self.current_hp > 0:
+            self._after_damage(hp_before - self.current_hp, broken, powered, dealer)
+
+    def _reaper_form(self, dealer : Creature | None, powered : bool, taken_before : int):
         if powered and dealer is not None and dealer is not self:
             doomer = getattr(dealer, "owner", dealer)          # Osty's hits count for its owner
             if StatusId.REAPER_FORM in doomer.status and doomer.doom_hook is not None and self.damage_taken > taken_before:
                 doomer.doom_hook(self, (self.damage_taken - taken_before) * doomer.status[StatusId.REAPER_FORM].amount)       # ReaperFormPower.AfterDamageGiven: Doom as much as the damage
-        if self.current_hp > 0:
-            self._after_damage(hp_before - self.current_hp, broken, powered, dealer)
 
     def _reflect(self, blocked : int, powered : bool, dealer : Creature | None):
         """ReflectPower.AfterDamageReceived: what the Block took from an Attack is dealt back (Unpowered)."""
@@ -177,7 +194,7 @@ class Creature:
             add = getattr(dealer, "insert_into_draw_pile", None)
             if add is not None:             # Osty's hits count for its owner; only the player has a draw pile
                 for _ in range(self.status[StatusId.PERSONAL_HIVE].amount):
-                    add(Card.create(CardId.DAZED))
+                    add(Card.create(CardId.DAZED), by_player=False)
         if powered and dealer is not None and StatusId.CURL_UP in self.status and not self.status[StatusId.CURL_UP].records:
             self.status[StatusId.CURL_UP].records.append([1])       # the card that did this earns the block once it finishes
         if unblocked > 0:

@@ -244,7 +244,7 @@ def play_hemokinesis(card: Card, combat : CombatSimulator, target_index=0, is_up
 
 def play_howl_from_beyond(card: Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     for target in living_enemies(combat):
-        _attack(combat, 21 if is_upgraded else 16, target)
+        _attack(combat, 24 if is_upgraded else 18, target)
 
 def play_impervious(card: Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     _gain_block(combat, 40 if is_upgraded else 30)
@@ -301,7 +301,7 @@ def play_one_two_punch(card: Card, combat : CombatSimulator, target_index=0, is_
 def play_pacts_end(card: Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     if len(combat.combat_state.player.exhaust_pile) >= 3:
         for target in living_enemies(combat):
-            _attack(combat, 23 if is_upgraded else 17, target)
+            _attack(combat, 24 if is_upgraded else 18, target)
 
 def play_perfected_strike(card: Card, combat : CombatSimulator, target_index=0, is_upgraded=False):
     target = enemy_at(combat, target_index)
