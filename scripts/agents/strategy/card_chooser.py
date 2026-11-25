@@ -56,3 +56,18 @@ class StrengthChooser:
 
     def scores(self, snap, offered):
         return [float(x) for x in self.savings(snap, [card_key(c) for c in offered])] + [self.margin]
+
+    def upgrade_savings(self, snap : dict, keys : list[str]) -> np.ndarray:
+        """HP saved over the act's big fights (weighted) by upgrading one copy of each card (a key without `+`); positive helps."""
+        targets = self.targets(snap)
+
+        def upgraded(key):
+            deck = list(snap["deck"])
+            if key in deck:
+                deck[deck.index(key)] = key + "+"
+            return deck
+        decks = [list(snap["deck"])] + [upgraded(k) for k in keys]
+        rows = [dict(f, before=dict(f["before"], deck=d)) for f, _ in targets for d in decks]
+        c = self.model.predict(rows)["cost"].reshape(len(targets), len(keys) + 1)
+        w = np.array([w for _, w in targets])
+        return -(w @ (c[:, 1:] - c[:, :1]))

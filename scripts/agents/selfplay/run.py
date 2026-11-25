@@ -24,6 +24,13 @@ from sts2_lite.campaign.simulator import ROOM_OF_POINT, RunOver, RunSimulator, S
 
 BIG_ROOMS = ("Elite", "Boss")
 PATHS = ("random", "score", "smart")  # who picks the path up the map (SelfPlayAgent)
+PATH_EXTRAS = ("rest", "upgrade", "potions", "shop", "bosswin", "hpcap")      # "smart+rest": rest sites by the smart planner too; "+upgrade": the card to upgrade by the strength model;
+# "+potions": the MCTS drinks a potion only when it saves more HP than the potion is worth at the boss (strategy/potion_price.py);
+# "+shop": a shop fills the empty potion slots right after the relic (a potion held going into a boss is worth about 20 HP there);
+# "+bosswin": in an act 1-2 boss the MCTS does not value the HP it ends with (the next act starts with a full heal), only winning;
+# "+hpcap": the smart planner counts boss-entry HP only up to HP_CAP of max HP, so it smiths and takes elites with the rest
+HP_CAP = 0.7
+UPGRADE_MODEL = "s1"                  # the strength model of "+upgrade"
 ENGINE_ERROR = "engine error"         # a run's `cause` when the engine failed in a fight: not a death of the deck (value_model.Rows leaves it out)
 RUN_TIMEOUT = 900                     # seconds: a run still going after this is stuck (an endless loop in the engine), not slow; an MCTS-piloted run takes ~0.1-150 s
 
@@ -59,6 +66,14 @@ def parse_pilot(text : str | Pilot) -> Pilot:
     raise ValueError(f"unknown pilot {text!r}: rollout, mcts:N or mcts:N:big")
 
 
+def parse_path(text : str) -> tuple[str, set]:
+    """"random" | "score" | "smart[+rest][+upgrade]" -> (path, extras)."""
+    path, *extras = text.split("+")
+    if path not in PATHS or any(x not in PATH_EXTRAS for x in extras) or ("rest" in extras and path != "smart"):
+        raise ValueError(f"unknown path {text!r}: {PATHS}, smart+rest, +upgrade, +potions, +shop, +bosswin")
+    return path, set(extras)
+
+
 def reward_snapshot(sim : "SelfPlayRun") -> dict:
     """The run as a card reward screen sees it: the room it was won in (`room`) and `reward` set, so the value model can tell it from a room just entered.
     The chooser scores the offered cards on this snapshot, and the snapshot with the pick added (`after` in the log) is a training row: the same kind of state."""
@@ -68,21 +83,53 @@ def reward_snapshot(sim : "SelfPlayRun") -> dict:
 class SelfPlayAgent(WalkAgent):
     """The walks' stand-in agent, except that card rewards go to the explorer and the path up the map is `path`: "random", or "score" (the live agent's
     node-score planner, pathing.PathPlanner, without the walks: the route to the boss with the highest total node score), or "smart" (strategy/path_eval.py)."""
+    planner = smart = upgrader = None       # defaults for a subclass that does not call __init__
+    smart_rest = shop_potions = False
+
     def __init__(self, explorer : Explorer, sim : "SelfPlayRun", seed : int, path : str = "random"):
         super().__init__(1.0, seed)
         self.explorer, self.sim = explorer, sim
-        if path not in PATHS:
-            raise ValueError(f"unknown path {path!r}: {PATHS}")
+        path, extras = parse_path(path)
         self.planner = PathPlanner() if path == "score" else None
-        self.smart = None
+        self.smart, self.smart_rest, self.upgrader, self.shop_potions = None, "rest" in extras, None, "shop" in extras
+        if "upgrade" in extras:
+            from agents.strategy.card_chooser import StrengthChooser, load_strength
+            self.upgrader = StrengthChooser(load_strength(UPGRADE_MODEL))
         if path == "smart":             # expectimax over the map with the strength model's fight risks (strategy/path_eval.py)
-            from agents.strategy.path_eval import SmartPlanner, load_tables
-            self.smart = SmartPlanner(load_tables())
+            from agents.strategy.path_eval import PATH_WEIGHTS, SmartPlanner, load_tables
+            from dataclasses import replace
+            self.smart = SmartPlanner(load_tables(), replace(PATH_WEIGHTS, boss_hp_cap=HP_CAP) if "hpcap" in extras else PATH_WEIGHTS)
+
+    def _get_shop_decision(self, decision):
+        """WalkAgent's buys; with `shop_potions` the cheapest potion comes right after the relic while a potion slot is open."""
+        choice = super()._get_shop_decision(decision)
+        if not self.shop_potions or (choice.data or {}).get("category") == "relic" or not decision.player.get("open_potion_slots"):
+            return choice
+        potions = [o for o in decision.options if o.name == "shop_purchase" and (o.data or {}).get("category") == "potion"]
+        return min(potions, key=lambda o: o.data.get("cost", 0)) if potions else choice
 
     def _get_map_decision(self, decision):
         if self.smart:
             return self.smart.choose(decision, snapshot(self.sim.run_state))
         return self.planner.choose(decision) if self.planner else self._rng_choice(decision.options)
+
+    def _get_rest_decision(self, decision):
+        choice = self.smart.rest(decision.player.get("hp", 0)) if self.smart_rest else None
+        by_id = {o.data.get("id"): o for o in decision.options_named("choose_rest_option")}
+        if choice == "SMITH" and not self._can_upgrade():
+            choice = "HEAL"
+        return by_id[choice] if choice in by_id else super()._get_rest_decision(decision)
+
+    def _can_upgrade(self) -> bool:
+        from sts2_lite.event.run import can_upgrade
+        return any(can_upgrade(c) for c in self.sim.run_state.deck)
+
+    def _card_to_upgrade(self, picks):
+        fresh = [o for o in picks if not (o.data or {}).get("is_upgraded", False) and (o.data or {}).get("id")]
+        if not self.upgrader or not fresh:
+            return super()._card_to_upgrade(picks)
+        saved = self.upgrader.upgrade_savings(snapshot(self.sim.run_state), [str(o.data["id"]) for o in fresh])
+        return fresh[int(saved.argmax())]
 
     def _get_card_reward_decision(self, decision):
         options = [o for o in decision.options if "id" in (o.data or {})]
@@ -107,6 +154,7 @@ def mcts_fight(sim, config : SearchConfig, label : str, max_turns : int, scope, 
     mcts, cs = sts2_MCTS(), sim.combat_state
     tally = tally if tally is not None else [0, None]
     end_turn = cs.turn_number + max_turns
+    config_at = config if callable(config) else (lambda _cs: config)       # a callable gives the config for each search
     while not sim.is_over and cs.turn_number < end_turn:
         actions = sim.get_available_actions()
         if not actions:
@@ -115,7 +163,7 @@ def mcts_fight(sim, config : SearchConfig, label : str, max_turns : int, scope, 
             tally[1] = actions[0]
         else:
             rng.seed(f"{label}/{tally[0]}")
-            tally[1], _ = mcts.monte_carlo_tree_search(cs, config)
+            tally[1], _ = mcts.monte_carlo_tree_search(cs, config_at(cs))
             tally[0] += 1
         with scope():
             sim.perform_action(tally[1])
@@ -124,12 +172,15 @@ def mcts_fight(sim, config : SearchConfig, label : str, max_turns : int, scope, 
 class SelfPlayRun(RouteSimulator):
     """The run simulator with the pilot's fights. `rooms`: a snapshot of the run on entering each room; `picks`: every card reward, with `after`, the run
     right after the pick (see reward_snapshot)."""
+    priced_potions = boss_win_only = False          # defaults for a subclass that does not call __init__
     def __init__(self, seed : int, config, explorer : Explorer, ascension : int = 0, scoring : DeckEvalConfig = DEFAULT, pilot : Pilot | str = Pilot(), path : str = "random"):
         RunSimulator.__init__(self, None, seed=seed, ascension=ascension, search_seed=seed, time_budget=None)
         self.walk = SimpleNamespace(seed=seed)          # the walks' fights seed their dice from it
         self.config, self.opening, self.turn_limit, self.scoring = config, None, None, scoring
         self.credits, self.partial, self.in_room, self.continuation = [], 0.0, False, 0.0
         self.agent = SelfPlayAgent(explorer, self, seed, path)
+        extras = parse_path(path)[1]
+        self.priced_potions, self.boss_win_only = "potions" in extras, "bosswin" in extras
         self.rooms, self.picks = [], []
         self.pilot = parse_pilot(pilot)
         self.fight_kind = None          # the room of the fight being played (Monster, Elite, Boss)
@@ -166,6 +217,19 @@ class SelfPlayRun(RouteSimulator):
                 "turns": cs.turn_number if cs is not None else None, "potions_used": max(0, len(before["potions"]) - len(snapshot(r)["potions"])),
                 "progress": None if won else round(self.partial, 4), "error": str(self.cause).startswith(ENGINE_ERROR)}
 
+    def search_config(self):
+        """The pilot's search config; with priced potions, one per search whose potion line must save the potion's price (potion_price.py) in HP."""
+        config = self.pilot.search_config()
+        if self.boss_win_only and self.fight_kind == "Boss" and self.run_state.act < 3:
+            config = config.tuned(hp_weight=0.0)
+        if not self.priced_potions:
+            return config
+        from agents.strategy.potion_price import fights_before_boss, potion_price
+        r, boss = self.run_state, self.fight_kind == "Boss"
+        left = fights_before_boss(r, boss)
+        return lambda cs: config.tuned(potion_min_gain_hp=max(config.potions.potion_min_gain_hp,
+                                                              potion_price(len(cs.player.potions), r.potion_slots, left, cs.final_fight)))
+
     def play(self, sim):
         self.fight_state = sim.combat_state
         if not self.pilot.mcts_plays(self.fight_kind):
@@ -176,7 +240,7 @@ class SelfPlayRun(RouteSimulator):
                 raise
         tally = [0, None]
         try:
-            mcts_fight(sim, self.pilot.search_config(), f"{self.walk.seed}/mcts/{self.fights}", self.turn_limit or self.scoring.max_turns, lambda: self.game.scope("combat"), tally)
+            mcts_fight(sim, self.search_config(), f"{self.walk.seed}/mcts/{self.fights}", self.turn_limit or self.scoring.max_turns, lambda: self.game.scope("combat"), tally)
         except Exception as error:
             note_engine_error(error, sim, tally[1])
             self.partial, self.cause = 0.0, ENGINE_ERROR

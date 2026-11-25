@@ -42,3 +42,9 @@ def test_the_targets_are_the_boss_and_the_act_s_elites():
     assert [(f["encounter"], f["kind"], w) for f, w in t] == [("THE_KIN_BOSS", "Boss", 1.0), ("A_ELITE", "Elite", 0.5), ("B_ELITE", "Elite", 0.5)]
     t = StrengthChooser(m).targets(dict(SNAP, act=2, boss="UNSEEN_BOSS"))
     assert [f["encounter"] for f, _ in t] == ["UNSEEN_BOSS", "C_ELITE"]
+
+
+def test_upgrading_a_card_the_deck_lacks_changes_nothing():
+    ch = StrengthChooser(model())
+    s = ch.upgrade_savings(SNAP, ["STRIKE_IRONCLAD", "NOT_IN_DECK"])
+    assert s.shape == (2,) and abs(s[1]) < 1e-9

@@ -50,6 +50,7 @@ class RewardParams:
     """How a finished rollout is rated (MCTS._rate_outcome): a win is win_base + the HP kept (as a share of the starting HP), a loss is
     minus the share of the enemies' HP still left."""
     win_base : float = 20.0
+    hp_weight : float = 1.0                 # the weight of the HP a won fight ends with; 0 for a fight followed by a full heal (an act 1-2 boss at A0), where only winning counts
     turn_cost : float = 0.1                 # a win loses this much HP of score per turn it took
     loss_turn_bonus : float = 0.02          # a loss gains this much (a share of the enemies' HP) per turn lasted: dying later leaves more chances to find a win
     max_hp_scaling : float = 2.0

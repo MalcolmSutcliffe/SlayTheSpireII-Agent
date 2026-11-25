@@ -1,7 +1,9 @@
 import random
 
 from agents.decision import MAP, Decision, Option
-from agents.strategy.path_eval import Fight, FightTables, SmartPlanner
+from dataclasses import replace
+
+from agents.strategy.path_eval import PATH_WEIGHTS, Fight, FightTables, SmartPlanner
 
 SNAP = {"act": 1, "floor": 1, "ascension": 0, "boss": "B", "hp": 80, "max_hp": 80, "gold": 0, "deck": [], "relics": [], "potions": []}
 
@@ -42,3 +44,47 @@ def test_the_tables_fit_the_risk_falling_with_hp():
         fights.append({"kind": "Elite", "encounter": "X_ELITE", "before": {"act": 1, "hp": hp}, "won": won, "hp_after": hp - (10 + r.gauss(0, 3)) if won else 0})
     f = FightTables.fit(fights).get(1, "elite")
     assert abs(f.a - 1.0) < 0.4 and abs(f.b + 4.0) < 0.6 and abs(f.at(40)[1] - 10) < 1 and abs(f.sd - 3) < 0.5
+
+
+def test_the_rest_site_heals_before_the_boss_when_hurt_and_upgrades_when_full():
+    nodes = [{"col": 0, "row": 1, "type": "RestSite", "children": [[0, 2]]}, {"col": 0, "row": 2, "type": "Boss", "children": []}]
+    opt = Option("RestSite", {"action": "choose_map_node", "index": 0}, {"index": 0, "type": "RestSite", "col": 0, "row": 1})
+    d = Decision(MAP, {"nodes": nodes, "visited": [], "current_position": None, "context": {"act": 1}, "boss": {"encounter": "B"}}, [opt])
+    p = SmartPlanner(tables())
+    assert p.rest(40) is None                       # no map choice yet
+    p.choose(d, dict(SNAP, hp=50))
+    assert p.rest(50) == "HEAL" and p.rest(80) == "SMITH"
+
+
+def test_with_a_boss_hp_cap_hp_above_it_is_spent_on_an_upgrade():
+    nodes = [{"col": 0, "row": 1, "type": "RestSite", "children": [[0, 2]]}, {"col": 0, "row": 2, "type": "Boss", "children": []}]
+    opt = Option("RestSite", {"action": "choose_map_node", "index": 0}, {"index": 0, "type": "RestSite", "col": 0, "row": 1})
+    d = Decision(MAP, {"nodes": nodes, "visited": [], "current_position": None, "context": {"act": 1}, "boss": {"encounter": "B"}}, [opt])
+    full, capped = SmartPlanner(tables()), SmartPlanner(tables(), replace(PATH_WEIGHTS, boss_hp_cap=0.6))
+    for p in (full, capped):
+        p.choose(d, dict(SNAP, hp=50))
+    assert full.rest(50) == "HEAL" and capped.rest(50) == "SMITH"       # 50 of 80 is above the cap (48): healing buys nothing
+    assert capped.rest(30) == "HEAL"
+
+
+def test_paths_with_extras_parse_and_bad_ones_are_refused():
+    import pytest
+    from agents.selfplay.run import parse_path
+    assert parse_path("smart+rest+upgrade") == ("smart", {"rest", "upgrade"}) and parse_path("score+upgrade") == ("score", {"upgrade"})
+    for bad in ("score+rest", "smart+greedy", "fast"):
+        with pytest.raises(ValueError):
+            parse_path(bad)
+
+
+def test_each_boss_gets_its_own_risk_on_the_act_slope():
+    r = random.Random(1)
+    fights = []
+    for enc, a in (("EASY_BOSS", -1.0), ("HARD_BOSS", 2.0)):
+        for _ in range(3000):
+            hp = r.randint(10, 80)
+            won = r.random() > 1 / (1 + 2.718 ** -(a - 3.0 * hp / 80))
+            fights.append({"kind": "Boss", "encounter": enc, "before": {"act": 2, "hp": hp}, "won": won, "hp_after": hp - 20 if won else 0})
+    t = FightTables.fit(fights)
+    easy, hard = t.boss(2, "EASY_BOSS"), t.boss(2, "HARD_BOSS")
+    assert abs(easy.a + 1.0) < 0.4 and abs(hard.a - 2.0) < 0.4 and easy.b == hard.b
+    assert t.boss(2, "UNSEEN_BOSS") is t.get(2, "boss")

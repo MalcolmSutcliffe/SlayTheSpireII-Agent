@@ -29,7 +29,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from agents.selfplay.choosers import Counts, base_id
-from agents.selfplay.run import PATHS, RUN_TIMEOUT, parse_pilot, play_run_guarded
+from agents.selfplay.run import RUN_TIMEOUT, parse_path, parse_pilot, play_run_guarded
 
 try:
     from data_paths import DATA
@@ -92,11 +92,13 @@ def main(argv=None):
     p.add_argument("--epsilon", type=float, default=0.05, help="chance of a uniform random pick")
     p.add_argument("--ascensions", default="0", help="the ascension of each run is drawn from these: 10, 0-10, 0,5,10; a level listed twice is drawn twice as often")
     p.add_argument("--workers", type=int, default=os.cpu_count() or 1)
-    p.add_argument("--path", default="random", choices=PATHS, help="the path up the map: random, or score (the live agent's node-score planner)")
+    p.add_argument("--path", default="random", help="the path up the map: random, score (the live agent's node-score planner) or smart (expectimax, "
+                   "strategy/path_eval.py); smart+rest also rates rest sites, +upgrade picks upgrades with the strength model")
     p.add_argument("--batch", type=int, default=25, help="runs a worker plays per round (an MCTS pilot plays a run in seconds to a minute: use a small batch, e.g. 5)")
     p.add_argument("--run-timeout", type=int, default=RUN_TIMEOUT, help="seconds before a run is given up as stuck (logged as an engine error; 0: never)")
     args = p.parse_args(argv)
     args.pilot = parse_pilot(args.pilot).name
+    parse_path(args.path)            # refuses an unknown path before any run starts
 
     out = OUT_ROOT / args.out
     out.mkdir(parents=True, exist_ok=True)

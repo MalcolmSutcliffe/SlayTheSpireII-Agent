@@ -13,7 +13,7 @@ way. The current deck is not used (a follow-up). A won fight's HP loss is one of
 so a bad draw in an elite can send the route to a rest site. Monsters are the act's weak pool
 for its first `weak_rooms` fights, then its regular pool; elites are the act's elite pool; the boss is the act's boss. The boss ends the act: V = P(win).
 A "?" room is a monster, a shop, a treasure room or an event with the base odds (UNKNOWN_ODDS). A rest site heals 30% of max HP or upgrades a card, whichever
-is worth more. Gold is not tracked: the first shop on a route is worth its gold estimate (gold now plus GOLD_PER_FLOOR per floor before it)."""
+is worth more; rest(hp) makes that choice at the rest site itself. Gold is not tracked: the first shop on a route is worth its gold estimate (gold now plus GOLD_PER_FLOOR per floor before it)."""
 from __future__ import annotations
 
 import argparse
@@ -42,10 +42,13 @@ class PathWeights:
     relic : float = 0.08
     early_card : float = 0.03       # a card reward from the act's first EARLY_CARDS fights
     card : float = 0.012
-    upgrade : float = 0.012
+    upgrade : float = 0.05
     event : float = 0.01
     shop_per_100_gold : float = 0.03
-    act_scale : tuple = (1.0, 0.6, 0.3)
+    act_scale : tuple = (1.0, 0.9, 0.55)
+    boss_hp_cap : float = 1.0       # boss-entry HP above this share of max HP is worth nothing (1.0: all of it counts); a test of spending it on upgrades and elites
+# Relic and upgrade values from self-play boss fights (2026-11-21). With the boss fixed, a relic lowers the log-odds of losing by about 0.11 (act 2) and
+# 0.08 (act 3), an upgrade by about 0.06. A reward's value is the sum, over the bosses left, of that change times P(lose); that gives these values and scales.
 
 EARLY_CARDS = 3
 PATH_WEIGHTS = PathWeights()
@@ -70,13 +73,30 @@ def fight_kind(f : dict) -> str:
     return {"Elite": "elite", "Boss": "boss"}.get(f["kind"]) or ("weak" if str(f.get("encounter", "")).endswith("_WEAK") else "regular")
 
 
+BOSS_MIN_FIGHTS = 30
+
+
+def _logistic(X, y, l2):
+    """Newton steps on the ridge logistic loss."""
+    w = np.zeros(X.shape[1])
+    for _ in range(50):
+        p = 1 / (1 + np.exp(-X @ w))
+        g = X.T @ (p - y) + l2 * len(y) * w
+        H = (X * (p * (1 - p))[:, None]).T @ X + l2 * len(y) * np.eye(len(w))
+        w -= np.linalg.solve(H, g)
+    return w
+
+
 class FightTables:
-    """Fight per (act, kind)."""
+    """Fight per (act, kind); per boss as (act, "boss:" + encounter), sharing the act's boss slope and HP loss."""
     def __init__(self, table : dict):
         self.table = table
 
     def get(self, act : int, kind : str) -> Fight:
         return self.table.get((min(max(act, 1), 3), kind)) or self.table[(1, kind)]
+
+    def boss(self, act : int, encounter : str | None) -> Fight:
+        return self.table.get((min(max(act, 1), 3), f"boss:{encounter}")) or self.get(act, "boss")
 
     @classmethod
     def fit(cls, fights : list[dict], l2 : float = 1e-3) -> "FightTables":
@@ -85,17 +105,18 @@ class FightTables:
             fs = [f for f in fights if (f["before"]["act"], fight_kind(f)) == key]
             x = np.array([f["before"]["hp"] / 80.0 for f in fs]); y = np.array([0.0 if f["won"] else 1.0 for f in fs])
             X = np.stack([np.ones_like(x), x], 1)
-            w = np.zeros(2)
-            for _ in range(50):         # Newton steps on the ridge logistic loss
-                p = 1 / (1 + np.exp(-X @ w))
-                g = X.T @ (p - y) + l2 * len(x) * w
-                H = (X * (p * (1 - p))[:, None]).T @ X + l2 * len(x) * np.eye(2)
-                w -= np.linalg.solve(H, g)
+            w = _logistic(X, y, l2)
             won = y < 0.5
             hl = np.array([f["before"]["hp"] - f["hp_after"] for f in fs])[won]
             c, d = np.linalg.lstsq(X[won], hl, rcond=None)[0] if won.sum() > 2 else (float(hl.mean() if len(hl) else 0), 0.0)
             sd = float(np.std(hl - (c + d * x[won]))) if won.sum() > 2 else 0.0
             table[key] = Fight(float(w[0]), float(w[1]), float(c), float(d), sd, len(fs))
+            encs = [e for e in sorted({f["encounter"] for f in fs}) if sum(f["encounter"] == e for f in fs) >= BOSS_MIN_FIGHTS]
+            if key[1] == "boss" and encs:     # one intercept per boss, one slope (the rest of the bosses share an intercept)
+                Xb = np.stack([np.array([f["encounter"] == e for f in fs], float) for e in encs] + [np.array([f["encounter"] not in encs for f in fs], float), x], 1)
+                wb = _logistic(Xb, y, l2)
+                for i, e in enumerate(encs):
+                    table[(key[0], f"boss:{e}")] = Fight(float(wb[i]), float(wb[-1]), float(c), float(d), sd, int(Xb[:, i].sum()))
         return cls(table)
 
     def save(self, path : Path):
@@ -106,7 +127,7 @@ class FightTables:
     def load(cls, path : Path | None = None) -> "FightTables":
         path = path or default_path()
         data = json.loads(path.read_text())
-        return cls({(int(k.split("|")[0]), k.split("|")[1]): Fight(**v) for k, v in data.items()})
+        return cls({(int(k.split("|", 1)[0]), k.split("|", 1)[1]): Fight(**v) for k, v in data.items()})
 
 
 @functools.lru_cache(maxsize=2)
@@ -123,6 +144,7 @@ class SmartPlanner:
     def __init__(self, tables : FightTables, weights : PathWeights = PATH_WEIGHTS):
         self.tables, self.w = tables, weights
         self.last : dict = {}           # the last choice's value per option (for logs and tests)
+        self.at = None                  # (search, the node chosen, fights, shop seen) of the last choice: a rest site there is rated by rest()
 
     # --------------------------------------------------------------- choose
     def choose(self, decision : Decision, snap : dict | None = None) -> Option:
@@ -140,7 +162,7 @@ class SmartPlanner:
         if here is None:
             here = min((o.data or {}).get("row", 0) for o in decision.options) - 1
         act_obj = ACTS.get(act_id) if act_id else None
-        fights_of = {k: self.tables.get(act, k) for k in ("weak", "regular", "elite", "boss")}
+        fights_of = {k: self.tables.get(act, k) for k in ("weak", "regular", "elite")} | {"boss": self.tables.boss(act, boss or snap.get("boss"))}
         search = _Search(fights_of, nodes, self.w, scale, int(snap["max_hp"]), float(snap.get("gold", 0)), here,
                          act_obj.weak_rooms if act_obj else EARLY_CARDS)
         best, self.last = None, {}
@@ -154,7 +176,20 @@ class SmartPlanner:
             key = (v, -(coord[0] or 0))
             if best is None or key > best[0]:
                 best = (key, opt)
+        d = best[1].data or {}
+        self.at = (search, (d.get("col"), d.get("row")), fights, shop_seen)
         return best[1]
+
+    def rest(self, hp : int) -> str | None:
+        """At the rest site the last choice went to: "HEAL" or "SMITH", whichever the rest of the act is worth more after (None: no map choice to go by)."""
+        if self.at is None:
+            return None
+        search, coord, fights, shop_seen = self.at
+        if node_kind((search.nodes.get(coord) or {}).get("type")) != "rest":
+            return None
+        heal = search.next(coord, min(search.max_hp, hp + search.heal), fights, shop_seen)
+        smith = search.bonus(coord, hp, fights, shop_seen, self.w.upgrade)
+        return "HEAL" if heal[0] >= smith[0] else "SMITH"
 
     @staticmethod
     def snapshot(state : dict, player : dict) -> dict:
@@ -213,7 +248,7 @@ class _Search:
     def _value(self, coord, hp, fights, shop_seen) -> tuple[float, float]:
         kind = node_kind((self.nodes.get(coord) or {}).get("type"))
         if kind == "boss":
-            p, _ = self.t["boss"].at(hp)
+            p, _ = self.t["boss"].at(min(hp, int(self.w.boss_hp_cap * self.max_hp)))
             return 1 - p, 1 - p
         if kind == "combat":
             return self.monster(coord, hp, fights, shop_seen)

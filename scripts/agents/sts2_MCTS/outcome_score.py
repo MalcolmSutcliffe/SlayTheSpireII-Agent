@@ -33,7 +33,7 @@ def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, 
     max_hp_delta = state.player.max_hp - starting_max_hp
     # if won fight: outcome is best max hp with slight bias towards less turns
     if won:
-        hp_score = current_hp
+        hp_score = reward.hp_weight * current_hp
         if not state.final_fight:        # in the last fight a kept potion is of no use later: drinking one costs nothing
             hp_score += sum(reward.potion_bonus.get(p.potion_id, reward.default_potion_bonus) for p in state.player.potions)
             hp_score += reward.max_hp_scaling * max_hp_delta

@@ -1421,9 +1421,13 @@ public static partial class BridgeMod
         var previewSingle = screen.GetNodeOrNull<Godot.Control>("%UpgradeSinglePreviewContainer");
         var previewMulti = screen.GetNodeOrNull<Godot.Control>("%UpgradeMultiPreviewContainer");
         var previewGeneric = screen.GetNodeOrNull<Godot.Control>("%PreviewContainer");
+        var enchantSingle = screen.GetNodeOrNull<Godot.Control>("%EnchantSinglePreviewContainer");     // the enchant screen's own previews
+        var enchantMulti = screen.GetNodeOrNull<Godot.Control>("%EnchantMultiPreviewContainer");
         bool previewShowing = (previewSingle?.Visible ?? false)
                             || (previewMulti?.Visible ?? false)
-                            || (previewGeneric?.Visible ?? false);
+                            || (previewGeneric?.Visible ?? false)
+                            || (enchantSingle?.Visible ?? false)
+                            || (enchantMulti?.Visible ?? false);
         state["preview_showing"] = previewShowing;
 
         // Button states
@@ -1432,7 +1436,7 @@ public static partial class BridgeMod
 
         // Confirm button — search all preview containers and main screen
         bool canConfirm = false;
-        foreach (var container in new[] { previewSingle, previewMulti, previewGeneric })
+        foreach (var container in new[] { previewSingle, previewMulti, previewGeneric, enchantSingle, enchantMulti })
         {
             if (container?.Visible == true)
             {
