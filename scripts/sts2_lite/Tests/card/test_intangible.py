@@ -1,4 +1,5 @@
 """Intangible (IntangiblePower.ModifyHpLostAfterOsty): every HP loss is at most 1, not just damage from attacks."""
+from __future__ import annotations
 from sts2_lite.card import CardId, CardType, TargetType
 from sts2_lite.combat import CombatSimulator
 from sts2_lite.status import StatusId

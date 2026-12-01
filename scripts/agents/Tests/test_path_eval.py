@@ -1,3 +1,4 @@
+from __future__ import annotations
 import random
 
 from agents.decision import MAP, Decision, Option
@@ -54,6 +55,20 @@ def test_the_rest_site_heals_before_the_boss_when_hurt_and_upgrades_when_full():
     assert p.rest(40) is None                       # no map choice yet
     p.choose(d, dict(SNAP, hp=50))
     assert p.rest(50) == "HEAL" and p.rest(80) == "SMITH"
+
+
+def test_a_rest_site_tie_upgrades():
+    """Heal now and upgrade at the next rest site, or the other way round, with no fight between: worth the same. The tie upgrades now (live run, act 3,
+    76/80 healed on a tie: heal 0.5548 smith 0.5548)."""
+    class Tied:
+        heal, max_hp, nodes = 24, 80, {(0, 1): {"type": "RestSite"}}
+        def next(self, *a):
+            return 0.5548, 0.5
+        def bonus(self, *a):
+            return 0.5548, 0.5
+    p = SmartPlanner(tables())
+    p.at = (Tied(), (0, 1), 0, False)
+    assert p.rest(76) == "SMITH"
 
 
 def test_with_a_boss_hp_cap_hp_above_it_is_spent_on_an_upgrade():

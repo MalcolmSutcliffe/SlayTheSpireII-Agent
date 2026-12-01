@@ -1,4 +1,5 @@
 """Matching a choice made in the sim to the card list the game shows for it."""
+from __future__ import annotations
 
 
 def game_index(action : dict, cards : list[dict], skip=()) -> int | None:

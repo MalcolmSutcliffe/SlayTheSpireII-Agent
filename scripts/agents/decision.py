@@ -1,5 +1,6 @@
 """What the agent is asked outside of combat: a Decision (the screen the game is on) with the list of legal Options on it.
 The agent returns one of the options; the runner sends its `action` to the game. Combat has its own path (CombatState in, action out)."""
+from __future__ import annotations
 from dataclasses import dataclass, field
 
 # decision kinds, one per screen
@@ -30,7 +31,7 @@ class Option:
 
 
 # potions the game lets be drunk outside a fight (PotionUsage.AnyTime): the screens list a "use" for these only; any potion can be thrown away
-USABLE_OUT_OF_COMBAT = ("FRUIT_JUICE", "BLOOD_POTION", "FOUL_POTION")
+USABLE_OUT_OF_COMBAT = ("FRUIT_JUICE", "BLOOD_POTION", "FOUL_POTION", "AMBERGRIS")
 
 def potion_option(verb : str, entry : dict) -> Option:
     """`verb` "use" or "discard" for the potion of `entry` (a belt entry: its id, name and slot). The screens list these (agent_runner/decision_builders.py) and agents/potion_cycle.py chooses them."""

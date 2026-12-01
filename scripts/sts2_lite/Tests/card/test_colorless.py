@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 import json
 from sts2_lite.card import Card, CardId, CardKeyword, CardType, TargetType, COLORLESS_CARDS, GENERATABLE_CARDS, JACK_POOL, ZERO_COST_POOL, RARE_CARDS, transform_options

@@ -1,4 +1,5 @@
 """MCTS tests. Run from scripts/: python -m pytest agents/Tests sts2_lite/Tests"""
+from __future__ import annotations
 import math
 import random
 import sys

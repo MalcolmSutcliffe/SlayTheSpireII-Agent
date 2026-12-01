@@ -1,4 +1,5 @@
 """Out-of-combat decisions: the Decision builders, the executors' commands, and RunManager routing a scripted run (no game, no CLI)."""
+from __future__ import annotations
 import json
 import random
 

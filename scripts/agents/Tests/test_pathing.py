@@ -1,3 +1,4 @@
+from __future__ import annotations
 from agents.decision import Decision, Option, MAP
 from agents.pathing import PathPlanner
 

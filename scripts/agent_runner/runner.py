@@ -1,3 +1,4 @@
+from __future__ import annotations
 from agents.base_agent import BaseAgent
 from agents.my_agent import MyAgent
 

@@ -1,4 +1,5 @@
 """The Silent: starter cards, Shiv, Poison, the discard choice, the character's run setup and pools."""
+from __future__ import annotations
 import random
 
 import pytest

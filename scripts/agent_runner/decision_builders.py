@@ -1,5 +1,6 @@
 """Turns a normalized out-of-combat state into a Decision: the legal options of that screen, each with the action that carries it out.
 A screen with nothing to click yet (loading, animating) gives no options, and the runner waits."""
+from __future__ import annotations
 from collections import Counter
 
 from agents.decision import (potion_options, Decision, Option, MAP, CARD_REWARD, REWARDS, REST, SHOP, EVENT, CARD_SELECT, RELIC, TREASURE)

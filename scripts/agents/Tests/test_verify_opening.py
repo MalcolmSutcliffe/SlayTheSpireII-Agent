@@ -1,4 +1,5 @@
 """The opening the sim builds for a fight (start-of-combat relics, Innate cards) against the first state the game sent, for every captured fight."""
+from __future__ import annotations
 import json
 from pathlib import Path
 

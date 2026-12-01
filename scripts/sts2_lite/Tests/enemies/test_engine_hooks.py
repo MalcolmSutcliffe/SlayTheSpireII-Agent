@@ -1,5 +1,6 @@
 """Enemy-engine hooks used by the Act 2 monsters: Move effects, the generic STUNNED move and reactions to damage.
 Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 from sts2_lite import rng
 from sts2_lite.card import Card, CardId
 from sts2_lite.combat import CombatSimulator, CombatState

@@ -89,6 +89,8 @@ def main(argv=None):
     p.add_argument("--chooser", default="rarity", help="random | rarity | model:NAME[:FLOOR] (a fitted value model under data/selfplay/models) | pick:NAME[:MARGIN] | strength:NAME[:MARGIN] (models/strength/NAME; scores in HP)")
     p.add_argument("--pilot", default="rollout", help="who fights: rollout | mcts:N (every fight) | mcts:N:big (elites and bosses; the rest by the corrected rollout policy)")
     p.add_argument("--c", type=float, default=0.5, help="exploration bonus c / sqrt(n + 1), in the chooser's score units")
+    p.add_argument("--counts-from", default="", help="comma-separated suites under data/selfplay whose picks start the exploration counts (a card picked often "
+                   "there is not explored again: the bonus goes to the cards those runs left out)")
     p.add_argument("--epsilon", type=float, default=0.05, help="chance of a uniform random pick")
     p.add_argument("--ascensions", default="0", help="the ascension of each run is drawn from these: 10, 0-10, 0,5,10; a level listed twice is drawn twice as often")
     p.add_argument("--workers", type=int, default=os.cpu_count() or 1)
@@ -104,6 +106,8 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     log = out / "runs.jsonl.gz"
     meta = {k: getattr(args, k) for k in ("chooser", "c", "epsilon", "ascensions", "pilot")}
+    if args.counts_from:                # older logs have none
+        meta["counts_from"] = args.counts_from
     if args.path != "random":           # older logs have no path: random
         meta["path"] = args.path
     meta_file = out / "meta.json"
@@ -114,6 +118,9 @@ def main(argv=None):
 
     levels = parse_ascensions(args.ascensions)
     counts, done = Counts(), set()
+    for prior in filter(None, args.counts_from.split(",")):
+        for run in read_runs(OUT_ROOT / prior / "runs.jsonl.gz"):
+            counts.add_run(run["picks"])
     for run in read_runs(log):
         done.add(run["seed"])
         counts.add_run(run["picks"])

@@ -1,4 +1,5 @@
 """What relics do around the fights: gold, reward extras, card offers, rest sites, "?" rooms, room entry, prices."""
+from __future__ import annotations
 import random
 
 from sts2_lite.event import card_entry

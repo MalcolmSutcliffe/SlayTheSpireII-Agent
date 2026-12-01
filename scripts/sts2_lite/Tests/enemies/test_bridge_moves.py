@@ -1,4 +1,5 @@
 """Reading enemy moves from the bridge's move_id / move_log / base_damage. Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import os
 import re
 from pathlib import Path

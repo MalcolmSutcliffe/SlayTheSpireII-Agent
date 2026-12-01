@@ -1,4 +1,5 @@
 """The Silent's relics (SilentRelicPool): Helical Dart, Snecko Skull, Tingsha, Tough Bandages (in combat); Ninja Scroll, Twisted Funnel (a fight's opening)."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.card import Card, CardId

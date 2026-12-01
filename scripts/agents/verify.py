@@ -14,15 +14,18 @@ if TYPE_CHECKING:
 
 # cards whose result depends on something the bridge hides (the draw order) or on the RNG: what they
 # generate or play cannot be predicted, so their mismatches are tagged rather than trusted
+SHUFFLING_POTIONS = frozenset({"BOTTLED_POTENTIAL", "OROBIC_ACID", "COSMIC_CONCOCTION", "SNECKO_OIL"})       # the shuffle, or cards the game picks at random: not the sim's
 RANDOM_CARDS = frozenset({CardId.INFERNAL_BLADE, CardId.STOKE, CardId.HAVOC, CardId.SEEKER_STRIKE, CardId.JACKPOT, CardId.JACK_OF_ALL_TRADES,
                           CardId.CATASTROPHE, CardId.BEAT_DOWN, CardId.ANOINTED, CardId.DISCOVERY, CardId.HIDDEN_GEM, CardId.ALCHEMIZE,
-                          CardId.CINDER, CardId.THRASH, CardId.METAMORPHOSIS})       # Cinder / Thrash exhaust a random card
+                          CardId.CINDER, CardId.THRASH, CardId.METAMORPHOSIS, CardId.REBOOT})       # Cinder / Thrash exhaust a random card; Reboot shuffles everything and draws
 # random only when not upgraded: the upgrade lets the player choose the card to exhaust
 RANDOM_UNLESS_UPGRADED = frozenset({CardId.TRUE_GRIT})
 
 
+SIM_ONLY_STATUSES = {StatusId.HIT_THIS_TURN, StatusId.MONOLOGUE_STRENGTH}      # Monologue's Strength shows as the power's own count in the game
+
 def _statuses(creature) -> dict[str, int]:
-    return {s.name: inst.shown_amount for s, inst in creature.status.items() if s is not StatusId.HIT_THIS_TURN}      # a count of the sim's own, not a game power
+    return {s.name: inst.shown_amount for s, inst in creature.status.items() if s not in SIM_ONLY_STATUSES}      # counts and markers of the sim's own, not game powers
 
 def _cards(pile) -> Counter:
     return Counter((c.card_id.name + (f"[{c.enchantment.name}]" if c.enchantment else ""), c.is_upgraded) for c in pile)
@@ -52,6 +55,8 @@ def is_random_step(before : CombatState, predicted : CombatState, actions : list
     if len(before.player.draw_pile) != len(predicted.player.draw_pile):
         return True
     for a in actions:
+        if a["action"] == "use_potion" and a.get("potion_id") in SHUFFLING_POTIONS:
+            return True         # the shuffle and the cards drawn after it are the game's own order
         if a["action"] == "play_card":
             card = before.player.hand[a["card_index"]] if a["card_index"] < len(before.player.hand) else None
             if card is not None and (card.card_id in RANDOM_CARDS or (card.card_id in RANDOM_UNLESS_UPGRADED and not card.is_upgraded)
@@ -61,16 +66,27 @@ def is_random_step(before : CombatState, predicted : CombatState, actions : list
 
 def is_unpredictable_step(before : CombatState, actions : list[dict]) -> bool:
     """True when the step played a card whose result the sim cannot know: Havoc plays the top card of the draw pile, and unless
-    the agent knows that card (`known_top`) the game's choice is a different one than the sim's guess; Stampede picks a random Attack."""
+    the agent knows that card (`known_top`) the game's choice is a different one than the sim's guess."""
     for a in actions:
+        if a["action"] == "use_potion" and a.get("potion_id") == "DISTILLED_CHAOS" and before.player.known_top == 0:
+            return True         # it plays the top cards of the draw pile too
         if a["action"] == "play_card" and a["card_index"] < len(before.player.hand):
             if before.player.hand[a["card_index"]].card_id == CardId.HAVOC and before.player.known_top == 0:
                 return True
-        if a["action"] == "end_turn" and StatusId.STAMPEDE in before.player.status:
-            # Stampede plays a random Attack of the hand as the turn ends: with more than one kind in hand the game's pick is not the sim's
-            attacks = {c.card_id for c in before.player.hand if c.type == CardType.Attack and not c.unplayable}
-            if len(attacks) > 1:
-                return True
+            if before.player.hand[a["card_index"]].card_id == CardId.ABUNDANCE:
+                return True         # three random Powers are offered: the sim cannot know them, and the game waits on its pick screen
+    return False
+
+def is_stampede_step(before : CombatState, actions : list[dict]) -> bool:
+    """True when the step ends a turn under Stampede with more than one kind of Attack in hand: the game plays a random one of them, which is
+    checked like a random target (the sim replays the step until its pick matches the game's) instead of being skipped."""
+    if any(a["action"] == "end_turn" for a in actions) and StatusId.STAMPEDE in before.player.status:
+        attacks = {c.card_id for c in before.player.hand if c.type == CardType.Attack and not c.unplayable}
+        return len(attacks) > 1
+    for a in actions:               # Uproar plays a random Attack of the draw pile after its hits: the same kind of pick
+        if a["action"] == "play_card" and 0 <= a.get("card_index", -1) < len(before.player.hand) and before.player.hand[a["card_index"]].card_id == CardId.UPROAR:
+            attacks = {c.card_id for c in before.player.draw_pile if c.type == CardType.Attack and not c.unplayable}
+            return len(attacks) > 1
     return False
 
 def some_target_roll_matches(before : CombatState, actions : list[dict], actual : CombatState, random_step : bool, tries : int = 300) -> bool:
@@ -162,6 +178,13 @@ def _fresh_spawn_hp_is_random(pe, ae, ascension : int = 0) -> bool:
 # Relics whose counter is only what the game shows on the relic (the turn it is on): the sim does not keep it, and what the relic does is compared in the HP it takes
 COUNTER_NOT_COMPARED = frozenset({"STONE_CALENDAR"})
 
+COUNTER_ZERO_IS_NONE = {"PAELS_LEGION"}        # the game hides a cooldown that has run out (ShowCounter): 0 and no counter are the same
+
+def _shown_counter(relic, inst):
+    if relic.name == "METRONOME" and inst.counter is not None and inst.counter >= 7:
+        return None             # Metronome.ShowCounter: hidden once its 7 orbs are channeled (and shown only while it flashes)
+    return None if inst.counter == 0 and relic.name in COUNTER_ZERO_IS_NONE else inst.counter
+
 def compare(predicted : CombatState, actual : CombatState, random_step : bool = False, random_target : bool = False) -> list[str]:
     """Differences between the simulated state and the game's. With `random_step` only what no draw
     or shuffle can change is checked as exact: the cards the player owns in total and the exhaust pile
@@ -194,7 +217,7 @@ def compare(predicted : CombatState, actual : CombatState, random_step : bool = 
         other = ap.relics.get(relic)
         if other is None:
             diffs.append(f"relic {relic.name}: in the sim but not loaded from the game")
-        elif (inst.counter != other.counter and relic.name not in COUNTER_NOT_COMPARED) or inst.used != other.used:
+        elif (_shown_counter(relic, inst) != _shown_counter(relic, other) and relic.name not in COUNTER_NOT_COMPARED) or inst.used != other.used:
             diffs.append(f"relic {relic.name}: sim counter {inst.counter} used {inst.used}, game counter {other.counter} used {other.used}")
 
     everything = lambda p: _cards(p.hand) + _cards(p.draw_pile) + _cards(p.discard_pile)
@@ -216,7 +239,10 @@ def compare(predicted : CombatState, actual : CombatState, random_step : bool = 
         # Drum of Battle gives energy when it is exhausted: a random exhaust (Toasty Mittens off a reshuffled pile) that took it in the
         # sim but another card in the game (or the reverse) moves the energy by what the Drum gives
         drum = lambda p: sum((3 if c.is_upgraded else 2) for c in p.exhaust_pile if c.card_id == CardId.DRUM_OF_BATTLE)
-        if predicted.energy - actual.energy == drum(pp) - drum(ap) != 0:
+        # Void costs 1 energy when it is drawn: a different random draw (one more or fewer Void in the hand) moves the energy by that
+        void = lambda p: sum(1 for c in p.hand if c.card_id == CardId.VOID)
+        explained = drum(pp) - drum(ap) + void(ap) - void(pp)
+        if predicted.energy - actual.energy == explained != 0:
             diffs = [d for d in diffs if not d.startswith("player energy")]
     if random_step and StatusId.HELLRAISER in {**pp.status, **ap.status} and _cards(pp.hand) != _cards(ap.hand):
         # Hellraiser plays every Strike the moment it is drawn: a different random draw means different Strikes were played,

@@ -1,3 +1,4 @@
+from __future__ import annotations
 import json
 import pytest
 from sts2_lite.card import Card, CardId, CardType, TargetType, STRIKE_CARDS

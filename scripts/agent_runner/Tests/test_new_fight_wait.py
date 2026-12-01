@@ -1,3 +1,4 @@
+from __future__ import annotations
 from agent_runner import combat_session
 from agent_runner.combat_session import CombatSession
 
@@ -38,3 +39,13 @@ def test_gives_up_after_the_timeout(monkeypatch):
     s.entering_new_fight(state(5, hand=()))
     s.arrived -= combat_session.NEW_FIGHT_TIMEOUT + 1
     assert not s.entering_new_fight(state(5, hand=()))
+
+
+def test_the_cards_owed_by_the_last_action_of_a_fight_are_not_carried_into_the_next():
+    from types import SimpleNamespace
+    s = session()
+    s.client = SimpleNamespace(picked_on_screen=[])
+    s.fight = s.previous = s.batch = object()
+    s.captured_round, s.opening_checked, s.cards_owed = 3, True, 17
+    s.forget_fight()
+    assert s.cards_owed is None

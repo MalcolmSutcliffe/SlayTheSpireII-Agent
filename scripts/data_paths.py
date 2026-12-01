@@ -1,4 +1,5 @@
 """Where the project's data lives: <project root>/data/. Tests, benchmarks and the agent import their paths from here."""
+from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

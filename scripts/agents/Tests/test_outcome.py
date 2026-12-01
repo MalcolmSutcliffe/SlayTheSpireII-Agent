@@ -3,6 +3,7 @@
 A win scores WIN_BASE plus the HP it ended with (potions and max HP counted in HP, a turn costing TURN_COST), as a share of the starting HP.
 A loss scores minus the share of the enemies' HP that is left, plus LOSS_TURN_BONUS for each turn it lasted.
 Run from scripts/: python -m pytest agents/Tests/test_outcome.py"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.combat import CombatSimulator

@@ -1,4 +1,5 @@
 """The Defect: orbs, Focus, the character's cards and powers, relics, potions and run setup."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import orbs

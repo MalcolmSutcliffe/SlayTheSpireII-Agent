@@ -1,5 +1,6 @@
 """How each action is sent to the game: the cli-anything-sts2 command and the action fields it takes as arguments.
 An action name missing here is refused loudly: an agent cannot ask for something the runner does not know how to send."""
+from __future__ import annotations
 
 # action name -> (command, fields of the action that follow it)
 COMMANDS = {

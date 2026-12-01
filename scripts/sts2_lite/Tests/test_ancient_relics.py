@@ -1,4 +1,5 @@
 """The pickup effects of the relics the ancients offer."""
+from __future__ import annotations
 from sts2_lite.relic import run_hooks
 from sts2_lite.relic.ancient_data import neow_relics
 from sts2_lite.relic.pickup import obtain_relic

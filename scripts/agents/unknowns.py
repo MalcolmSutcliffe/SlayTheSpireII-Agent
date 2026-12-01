@@ -1,5 +1,6 @@
 """Things the agent met that the engine does not model (a Neow relic, an event whose options do not match). The agent notes them here and the run
 manager writes them to the run's findings file (run_mismatches.jsonl) with the screen they came from, so they can be added to the engine later."""
+from __future__ import annotations
 
 _pending : list[tuple[str, str, str]] = []
 

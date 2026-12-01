@@ -9,7 +9,7 @@ path that keeps a safer branch open is worth more than one that commits early.
 
 A fight is P(lose) = sigmoid(a + b * HP at entry) and the HP lost when won (mean c + d * HP, spread sd), fitted per act and fight kind (weak, regular, elite,
 boss) on self-play fights (FightTables.fit): the decks they were played with are the decks a run has by then, so the tables include the deck growing on the
-way. The current deck is not used (a follow-up). A won fight's HP loss is one of three equally likely outcomes (mean - k sd, mean, mean + k sd; k = sqrt(1.5)),
+way. The current deck is not used, unless `adjust` is given ("+net": distill/path_net.py shifts the tables by the net's forecast for this deck). A won fight's HP loss is one of three equally likely outcomes (mean - k sd, mean, mean + k sd; k = sqrt(1.5)),
 so a bad draw in an elite can send the route to a rest site. Monsters are the act's weak pool
 for its first `weak_rooms` fights, then its regular pool; elites are the act's elite pool; the boss is the act's boss. The boss ends the act: V = P(win).
 A "?" room is a monster, a shop, a treasure room or an event with the base odds (UNKNOWN_ODDS). A rest site heals 30% of max HP or upgrades a card, whichever
@@ -34,6 +34,7 @@ from sts2_lite.relic.run_hooks import REST_HEAL_SHARE
 SPREAD = (-math.sqrt(1.5), 0.0, math.sqrt(1.5))      # three equally likely outcomes with the normal's mean and variance
 UNKNOWN_ODDS = {"combat": 0.15, "shop": 0.04, "treasure": 0.03, "event": 0.78}
 GOLD_PER_FLOOR = 20.0
+TIE = 1e-9                  # rest(): heal and smith worth the same (to rounding) is a tie
 
 
 @dataclass(frozen=True)
@@ -141,8 +142,9 @@ def default_path() -> Path:
 
 
 class SmartPlanner:
-    def __init__(self, tables : FightTables, weights : PathWeights = PATH_WEIGHTS):
-        self.tables, self.w = tables, weights
+    def __init__(self, tables : FightTables, weights : PathWeights = PATH_WEIGHTS, adjust=None):
+        """`adjust(fights_of, tables, snap, act, boss, fights) -> fights_of`: changes the act's fights for the deck at hand (distill/path_net.PathNet.adjust)."""
+        self.tables, self.w, self.adjust = tables, weights, adjust
         self.last : dict = {}           # the last choice's value per option (for logs and tests)
         self.at = None                  # (search, the node chosen, fights, shop seen) of the last choice: a rest site there is rated by rest()
 
@@ -163,6 +165,8 @@ class SmartPlanner:
             here = min((o.data or {}).get("row", 0) for o in decision.options) - 1
         act_obj = ACTS.get(act_id) if act_id else None
         fights_of = {k: self.tables.get(act, k) for k in ("weak", "regular", "elite")} | {"boss": self.tables.boss(act, boss or snap.get("boss"))}
+        if self.adjust is not None:
+            fights_of = self.adjust(fights_of, self.tables, snap, act, boss or snap.get("boss"), fights)
         search = _Search(fights_of, nodes, self.w, scale, int(snap["max_hp"]), float(snap.get("gold", 0)), here,
                          act_obj.weak_rooms if act_obj else EARLY_CARDS)
         best, self.last = None, {}
@@ -189,7 +193,8 @@ class SmartPlanner:
             return None
         heal = search.next(coord, min(search.max_hp, hp + search.heal), fights, shop_seen)
         smith = search.bonus(coord, hp, fights, shop_seen, self.w.upgrade)
-        return "HEAL" if heal[0] >= smith[0] else "SMITH"
+        self.rest_values = (heal[0], smith[0])        # what each is worth (acts survived), for a log
+        return "HEAL" if heal[0] > smith[0] + TIE else "SMITH"      # a tie (no fight before the next rest site: heal there instead) upgrades now
 
     @staticmethod
     def snapshot(state : dict, player : dict) -> dict:

@@ -1,4 +1,5 @@
 """Decimillipede (three segments with Reattach). Run from scripts/: python -m pytest sts2_lite"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import enemy as enemy_module

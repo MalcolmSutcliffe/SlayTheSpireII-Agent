@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 
 from agents.selfplay.run import play_run

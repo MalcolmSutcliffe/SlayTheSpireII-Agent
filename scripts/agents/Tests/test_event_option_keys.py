@@ -1,5 +1,6 @@
 """An event option of the game is told from the engine's by its text key (THIS_OR_THAT.pages.INITIAL.options.PLAIN -> plain), not by its title ("This").
 Run from scripts/."""
+from __future__ import annotations
 from agents.decision import Option as GameOption
 from agents.deck_eval.route_sim import event_option_key, find_event_option
 from sts2_lite.event.core import Option

@@ -1,3 +1,4 @@
+from __future__ import annotations
 import numpy as np
 
 from agents.deck_eval.card_reward_chooser import decide

@@ -1,4 +1,5 @@
 """Ruby Raider tests (Assassin, Axe, Brute, Crossbow, Tracker). Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import rng

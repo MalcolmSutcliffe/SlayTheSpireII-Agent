@@ -1,4 +1,5 @@
 """Potions used strategically: rollouts drink in danger, a potion move must beat every non-potion line, a held potion is worth something in a line not won."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import rng

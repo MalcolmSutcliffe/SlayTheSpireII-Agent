@@ -4,8 +4,9 @@ Not modelled yet (they start a fight, trade a relic, or offer something the sim 
 Dense Vegetation, Punch Off, Battleworn Dummy, Round Tea Party's fight, Relic Trader, Ranwid, Endless Conveyor, Crystal Sphere, Trial, Tinker Time. 
 `EVENTS` lists what is modelled; an event not in it is left to the agent to play by hand."""
 from __future__ import annotations
+import re
 
-from sts2_lite.event.core import Ctx, EventDef, Option, Page
+from sts2_lite.event.core import Ctx, EventDef, Option, Page, shown_text
 from sts2_lite.event.run import RunSnapshot, can_enchant, can_upgrade, is_basic_defend, is_basic_strike, is_curse
 
 EVENTS : dict[str, EventDef] = {}
@@ -281,8 +282,19 @@ def slippery_bridge(c : Ctx) -> Page:
         pool = pool or removable
         return c.rng.choice(pool) if pool else None
 
+    def shown_card() -> int | None:
+        """The deck card the game's Overcome names ("Rage+ is removed from your Deck."), when the session was shown the page: the game's roll, not ours."""
+        m = re.match(r"\s*(.+?)(\+?)\s+is removed from your Deck", shown_text(c, "overcome") or "")
+        if not m:
+            return None
+        name, up = m.group(1).strip(), bool(m.group(2))
+        same = lambda x: (str(x.get("name") or "").lower() == name.lower() or str(x.get("id") or "").lower() == name.upper().replace(" ", "_").lower()) \
+            and bool(x.get("is_upgraded")) == up
+        return next((i for i, x in enumerate(c.run.deck) if x.get("removable") is not False and same(x)), None)
+
     def page() -> Page:
-        c.vars["lose"] = draw_card()
+        lose = shown_card()
+        c.vars["lose"] = draw_card() if lose is None else lose
         loss = 3 + c.vars["holds"]
         return [Option("overcome", overcome), Option("hold_on", hold, hp_cost=loss, lethal=c.run.hp <= loss)]
 

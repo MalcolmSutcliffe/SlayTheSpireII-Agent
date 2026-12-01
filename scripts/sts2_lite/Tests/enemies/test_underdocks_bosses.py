@@ -1,5 +1,6 @@
 """Act 1 (Underdocks) monsters, phase 3: Phantasmal Gardener, Lagavulin Matriarch, Soul Fysh, Waterfall Giant, and the Beckon card.
 Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import enemy as enemy_module

@@ -1,4 +1,5 @@
 """IllusionPower: a monster that comes back keeps its buffs (the Strength The Obscura's Wail gave it) and loses its debuffs."""
+from __future__ import annotations
 from sts2_lite.combat import CombatSimulator, CombatState
 from sts2_lite.enemy import Enemy
 from sts2_lite.status import StatusId

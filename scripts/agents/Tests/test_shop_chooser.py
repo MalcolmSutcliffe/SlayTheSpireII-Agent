@@ -1,5 +1,6 @@
 """What the shop chooser buys: the relic, card or removal over shop_z with the most gain per gold, then (potions before an elite).
 The analysis itself (`ShopChooser._analyse`) is replaced by canned rows in the decision tests; the last tests run it on the engine."""
+from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest

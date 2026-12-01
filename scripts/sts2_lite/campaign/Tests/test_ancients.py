@@ -1,4 +1,5 @@
 """The ancients: what each offers, who turns up in which act, and the heal."""
+from __future__ import annotations
 import random
 
 from sts2_lite.campaign import ancients

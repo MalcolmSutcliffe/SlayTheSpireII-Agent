@@ -1,5 +1,6 @@
 """Player.aligned_shuffle (experiments): a seeded order that keeps the common cards of two decks in the same order, draws nothing from the rng, and is not
 copied into a search's states."""
+from __future__ import annotations
 from sts2_lite import rng
 from sts2_lite.campaign.combat import start_fight
 from sts2_lite.event.run import card_entry

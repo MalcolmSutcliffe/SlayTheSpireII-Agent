@@ -1,3 +1,4 @@
+from __future__ import annotations
 import gzip
 import json
 
@@ -110,7 +111,11 @@ def test_pilots():
     assert big.name == "mcts:100:big" and big.mcts_plays("Elite") and big.mcts_plays("Boss") and not big.mcts_plays("Monster")
     every = parse_pilot("mcts:50")
     assert every.mcts_plays("Monster") and every.search_config().max_sims == 50 and every.search_config().paired_scenarios == 0
-    for bad in ("mcts", "mcts:0", "mcts:x", "mcts:10:small", "greedy"):
+    scaled = parse_pilot("mcts:200:a1,2,4@n4,po")
+    assert scaled.name == "mcts:200:a1,2,4@n4,po" and parse_pilot(scaled.name) == scaled
+    assert [scaled.search_config(act).max_sims for act in (1, 2, 3)] == [200, 400, 800] and scaled.search_config().max_sims == 200
+    assert parse_pilot("mcts:100:big:a1,1.5").search_config(3).max_sims == 150
+    for bad in ("mcts", "mcts:0", "mcts:x", "mcts:10:small", "greedy", "mcts:10:a", "mcts:10:a1,0", "mcts:10:big:big"):
         with pytest.raises(ValueError):
             parse_pilot(bad)
 

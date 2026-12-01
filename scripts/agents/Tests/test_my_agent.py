@@ -1,4 +1,5 @@
 """MyAgent follows the BaseAgent protocol: get_combat_action searches with MCTS, every other screen goes through get_decision."""
+from __future__ import annotations
 import json
 
 from data_paths import RELICS

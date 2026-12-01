@@ -1,5 +1,6 @@
 """The paired and order checks replay their scenarios on several processes (SearchConfig.check_workers, parallel.py). A replay depends only on
 the state, the line and the seed, so the decision must not depend on the number of processes. Run from scripts/: python -m pytest agents/Tests/test_parallel_checks.py"""
+from __future__ import annotations
 from agents.sts2_MCTS.parallel import Rollouts
 from agents.sts2_MCTS.params import SearchConfig, RolloutPolicy
 from sts2_lite import rng

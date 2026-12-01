@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 from sts2_lite import rng
 from sts2_lite.card import Card, CardId, CardType, TargetType, GENERATABLE_CARDS, INFERNAL_BLADE_POOL

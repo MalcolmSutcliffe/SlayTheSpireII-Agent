@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 from sts2_lite.combat import CombatSimulator
 from sts2_lite.relic import RelicId, RelicInstance

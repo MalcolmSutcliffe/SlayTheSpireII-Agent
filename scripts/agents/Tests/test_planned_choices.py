@@ -1,4 +1,5 @@
 """The card picks the search plans for a move that asks for some (Survivor's discard). Run from scripts/."""
+from __future__ import annotations
 from sts2_lite.card import Card, CardId
 from sts2_lite.Tests.card.test_card import make_state
 

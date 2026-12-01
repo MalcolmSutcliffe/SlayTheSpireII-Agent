@@ -1,5 +1,6 @@
 """Act 3 (Glory) monsters, phase 1: Axebot, Punch Construct, Globe Head, Scroll of Biting, Slimed Berserker, Frog Knight,
 The Lost and The Forgotten. Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import enemy as enemy_module

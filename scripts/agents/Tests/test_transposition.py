@@ -1,5 +1,6 @@
 """Transposition table: the same state reached by a different order of plays is one node.
 Run from scripts/: python -m pytest agents/Tests"""
+from __future__ import annotations
 import math
 from collections import Counter
 

@@ -30,7 +30,7 @@ def hp_before_opening(game_state : dict, opening : Opening) -> int:
     net += PANTOGRAPH_HEAL if opening.boss and opening.has("PANTOGRAPH") else 0
     return max(1, me["hp"] - net)
 
-TURN_COUNTED = {"PENDULUM": 3, "POLLINOUS_CORE": 4, "HAPPY_FLOWER": 3}      # relic -> turns in its cycle: their counter in the game's first state already counts the first turn
+TURN_COUNTED = {"PENDULUM": 3, "POLLINOUS_CORE": 4, "HAPPY_FLOWER": 3, "FAKE_HAPPY_FLOWER": 5}      # relic -> turns in its cycle: their counter in the game's first state already counts the first turn
 
 def counters_before_opening(relics : list[dict]) -> list[dict]:
     """The relics as they were before the fight's first turn started: the game's first state shows the counters after it."""
@@ -64,17 +64,28 @@ def with_upgrade_flags(game_state : dict) -> dict:
                 card["upgraded"] = str(card.get("name", "")).endswith("+")
     return state
 
+def tea_still_due(game_state : dict) -> dict:
+    """Tea of Discourtesy is used up (Disabled) by the time the first state is read, but its 2 Dazed are in the piles: it was due for this fight."""
+    player = game_state["player"]
+    spent = [r for r in player.get("relics") or [] if r["id"] == "TEA_OF_DISCOURTESY" and r.get("status") == "Disabled"]
+    dazed = sum(1 for pile in ("hand", "draw_pile", "discard_pile") for c in player.get(pile) or [] if c.get("id") == "DAZED")
+    if not spent or dazed < 2:
+        return game_state
+    relics = [{**r, "status": "Normal"} if r["id"] == "TEA_OF_DISCOURTESY" else r for r in player["relics"]]
+    return {**game_state, "player": {**player, "relics": relics}}
+
 def opening_diffs(game_state : dict) -> tuple[list[str], CombatState, CombatState]:
     """(differences, the sim's opening, the game's state read into the sim)."""
     game_state = with_upgrade_flags(game_state)
     actual = CombatState.from_dict(game_state)
-    predicted = simulated_opening(game_state)
+    predicted = simulated_opening(tea_still_due(game_state))
     diffs = [d for d in compare(predicted, actual, random_step=True) if not d.startswith("relic ")]     # counters of relics that count turn-start draws are read after them
     if any(r.get("id") in RANDOM_CARD_RELICS and r.get("status") != "Disabled" for r in game_state["player"].get("relics") or []):
         diffs = [d for d in diffs if not d.startswith("cards owned")]
     owned = {r.get("id") for r in game_state["player"].get("relics") or [] if r.get("status") != "Disabled"}
-    if "VENERABLE_TEA_SET" in owned and actual.energy - predicted.energy == TEA_SET_ENERGY:
-        diffs = [d for d in diffs if not d.startswith("player energy")]       # its flag (a rest site was just used) is not in the state
+    gained = actual.energy - predicted.energy
+    if ("VENERABLE_TEA_SET" in owned and gained == TEA_SET_ENERGY) or ("FAKE_VENERABLE_TEA_SET" in owned and gained == 1):
+        diffs = [d for d in diffs if not d.startswith("player energy")]       # its flag (a rest site was just used) is not in the state: it flips back to Normal as the energy comes
     enemy_ids = {str(e.enemy_id) for e in actual.enemies}
     if any(i.startswith("AEONGLASS") for i in enemy_ids):
         diffs = [d for d in diffs if d != "player status NO_DRAW: sim 0, game 1"]      # the boss puts it on you as the fight starts

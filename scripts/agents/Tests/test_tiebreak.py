@@ -1,5 +1,6 @@
 """Root tie-break: among statistically tied moves, play the one whose outcome is not yet known (a draw) first.
 Run from scripts/: python -m pytest agents/Tests"""
+from __future__ import annotations
 import dataclasses
 import math
 

@@ -1,6 +1,7 @@
 """The expected-regret exit of the search (ConfidenceParams.max_regret_hp, MCTS._expected_regret): stop when the leader is expected to cost no
 more than a given number of HP against the other moves, however noisy the rollouts are.
 Run from scripts/: python -m pytest agents/Tests/test_regret_exit.py"""
+from __future__ import annotations
 import math
 
 import pytest
@@ -85,3 +86,15 @@ def test_a_full_search_reports_the_reason_and_stops_early():
     rng.seed(0)
     _, st = sts2_MCTS().monte_carlo_tree_search(cs, SearchConfig(max_sims=3000, paired_scenarios=0).tuned(max_regret_hp=2.0))
     assert st["exit_reason"] is not None and st["num_sims"] <= 3000
+
+
+def test_a_leader_the_tree_gave_everything_to_stops_the_search():
+    """The stall seen in live runs: 8322 visits against rivals with 15, 4 and 0, a mean far ahead but a rival too thin to rule out by its standard error."""
+    m = searcher([(8322, 15.0, 6.0), (15, 8.2, 6.0), (4, 5.2, 6.0), (0, 0.0, 0.0)], SearchConfig(), sims=8400)
+    assert m._check_statistical_exit() == "DOMINANT"
+    off = searcher([(8322, 15.0, 6.0), (15, 8.2, 6.0), (4, 5.2, 6.0), (0, 0.0, 0.0)], SearchConfig().tuned(dominance_share=0.0), sims=8400)
+    assert off._check_statistical_exit() is None
+
+def test_a_dominant_leader_waits_for_its_minimum_visits():
+    m = searcher([(190, 15.0, 6.0), (5, 8.2, 6.0), (3, 5.2, 6.0)], SearchConfig(), sims=200)
+    assert m._check_statistical_exit() != "DOMINANT"

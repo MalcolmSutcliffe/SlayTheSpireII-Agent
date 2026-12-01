@@ -1,5 +1,6 @@
 """Tree reuse: the next search starts from the part of the last one the game went into.
 Run from scripts/: python -m pytest agents/Tests"""
+from __future__ import annotations
 import gc
 import weakref
 

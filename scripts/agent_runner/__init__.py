@@ -10,3 +10,4 @@ combat_logs.py    the decision log, fight summaries, captures and mismatch recor
 
 Nothing is imported here on purpose: runner.py pulls in the agents, which the tests replace before importing it.
 """
+from __future__ import annotations

@@ -1,4 +1,5 @@
 """SearchConfig and its parameter groups (agents/sts2_MCTS/params.py)."""
+from __future__ import annotations
 import dataclasses
 import json
 

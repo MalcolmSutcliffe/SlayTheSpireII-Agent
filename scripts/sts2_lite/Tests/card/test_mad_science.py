@@ -1,4 +1,5 @@
 """Mad Science (made by Tinker Time): a 1 energy Attack, Skill or Power with one of nine riders."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.card import Card, CardId, CardType, TargetType

@@ -1,4 +1,5 @@
 """The campaign simulator: whole runs with simple agents, determinism, the wall between the game's dice and the agent's, and the reward rules."""
+from __future__ import annotations
 import pytest
 
 from agents.base_agent import BaseAgent

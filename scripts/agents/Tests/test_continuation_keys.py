@@ -1,3 +1,4 @@
+from __future__ import annotations
 from types import SimpleNamespace
 
 from agents.sts2_MCTS.state_key import _continuations

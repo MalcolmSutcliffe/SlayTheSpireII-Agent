@@ -307,6 +307,8 @@ class RunVerifier:
         for item in items:
             if item.get("type") == "gold":
                 amount = _first_int(item.get("description"))
+                if "stolen back" in (item.get("description") or ""):
+                    continue                    # a Gremlin gives back what it took: not the fight's pay
                 if amount is not None and amount > int(high * 1.25) + 1:        # Bowler Hat adds a quarter; smaller amounts can be extras (a relic's bonus gold)
                     self.report("rewards.gold", "warn", state, f"gold reward above what a {room or 'fight'} pays", f"<= {high}", amount, once=("gold", amount, room))
         if fresh and room == "Elite" and kinds["relic"] == 0:
@@ -329,7 +331,7 @@ class RunVerifier:
         except NotImplementedError:
             pool = None             # a character the model has no reward cards for: its offers are not checked against a pool
         colorless = {c.name for c in COLORLESS_CARDS} if "DINGY_RUG" in relic_ids(player) else set()
-        after_fight = self.anchor is not None and self.anchor.get("decision") == "combat_rewards"          # relics and events offer other pools and counts
+        after_fight = self.anchor is not None and self.anchor.get("decision") == "combat_rewards" and self.room in GOLD_RANGE          # relics and events offer other pools and counts (an event's reward screen too: Rip the Leech Off offers colorless cards)
         for card in cards:
             if card.get("rarity") in NOT_A_REWARD_RARITY:
                 self.report("card_reward.rarity", "error", state, f"{card.get('id')} is {card.get('rarity')}: a card reward never offers that", once=("r", card.get("id")))
@@ -367,6 +369,8 @@ class RunVerifier:
         if event_id not in EVENTS:
             self.report("event.unmodelled", "warn", state, f"event {event_id} is not modelled", once=event_id)
             return
+        if any(o.get("is_proceed") or o.get("was_chosen") for o in state.get("options") or []):
+            return          # a later page of the event: what it did to the run (Unrest Site's full heal) may have changed what IsAllowed asked
         run = mirror(state)
         if EVENTS[event_id] not in available(run):
             self.report("event.allowed", "warn", state, f"the model would not offer {event_id} here", once=(event_id, run.act))

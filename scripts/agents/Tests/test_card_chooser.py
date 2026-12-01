@@ -1,3 +1,4 @@
+from __future__ import annotations
 from agents.Tests.test_strength_model import BASE, synthetic
 from agents.selfplay.choosers import Explorer, Counts
 from agents.strategy.card_chooser import StrengthChooser

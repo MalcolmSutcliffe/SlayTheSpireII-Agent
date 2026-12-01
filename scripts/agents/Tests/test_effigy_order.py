@@ -1,6 +1,7 @@
 """Bygone Effigy, turn 1 of run 6 (Slow: every card played makes its attacks hit harder, so the big hit goes last).
 Hand: Bash, Clumsy, Strike, Bludgeon+, Breakthrough+, Spite, Defend with 4 energy. Breakthrough -> Spite -> Bludgeon is ahead of
 Bludgeon first by one to two HP (measured with 600 paired scenarios), but not by enough to show with only 300 of them."""
+from __future__ import annotations
 import functools, json, os, sys
 import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))

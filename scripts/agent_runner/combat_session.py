@@ -2,9 +2,10 @@
 A CombatSession lives for a whole run. It is handed every state the game is in a fight for (and the first one after), reads each into the
 sim, compares the sim's last prediction with it, lets the agent decide, sends the action, and keeps the fight's logs.
 `CombatSimulator` (sts2_lite) is the rules; this is the code that keeps the rules lined up with the real game."""
+from __future__ import annotations
 import time
 
-from agents.verify import compare, game_order_matches, is_random_step, is_unpredictable_step, some_target_roll_matches
+from agents.verify import compare, game_order_matches, is_random_step, is_stampede_step, is_unpredictable_step, some_target_roll_matches
 from agents.verify_opening import opening_diffs
 from .combat_logs import (capture_turn_start, fight_end, fight_start, fight_update, install_search_hook, log_decision, log_mismatch,
                           potions_of, report_unimplemented, save_decision_state, write_fight)
@@ -19,6 +20,7 @@ TURN_CHANGE_TIMEOUT = 10.0      # seconds to wait for the round number to advanc
 LOCKED_READS = 8                # reads of locked-looking cards (about 3 s) before the agent acts anyway
 NEW_FIGHT_TIMEOUT = 30.0        # seconds a new fight may show no hand before the agent acts anyway (a fight that starts with no cards drawn)
 TIME_BUDGET_SECONDS = 10.0      # Max time allocated for agent to think
+POTION_SETTLE_SECONDS = 1.5        # after a potion: its effect (damage) can land well after the potion has left the belt
 
 ###
 ### Reading the game
@@ -118,7 +120,7 @@ def verify_step(batch : dict, game_state : dict, actual : CombatState, log_path 
         print("a potion changed during this step without the agent using one (Fairy in a Bottle?): not compared")
         return True
     if batch.get("unpredictable"):
-        print("a card played a random card from the draw pile that the agent could not see (Havoc): not compared")
+        print("a card the agent could not see was played or picked (Havoc, or a pile the sim only guesses): not compared")
         return True
     try:
         diffs = compare(batch["predicted"], actual, random_step=batch["random_step"], random_target=batch.get("random_target", False))
@@ -153,9 +155,23 @@ def chained_into_new_fight(batch : dict | None, game_state : dict) -> bool:
     now = {e.get("entity_id") for e in (game_state.get("enemies") or [])}
     return bool(now) and not (before & now)
 
+def some_target_roll_ends_combat(before : CombatState, actions : list[dict], tries : int = 300) -> bool:
+    """The game ended the fight and the sim's random targets did not: whether other random targets would have ended it too."""
+    from sts2_lite.combat import CombatSimulator, IllegalActionError
+    for _ in range(tries):
+        simulator = CombatSimulator(CombatState.deepcopy(before))
+        try:
+            for action in actions:
+                simulator.perform_action(action)
+        except IllegalActionError:
+            return False
+        if simulator.is_over:
+            return True
+    return False
+
 def verify_combat_end(batch : dict, game_state : dict, log_path : str):
     """The game left combat after the batch: the sim must have ended it too."""
-    if not batch["predicted_over"]:
+    if not batch["predicted_over"] and not (batch.get("random_target") and some_target_roll_ends_combat(batch["before_sim"], batch["actions"])):
         log_mismatch(log_path, batch, game_state, ["the game ended the combat but the sim did not"], batch["predicted"], None)
 
 ###
@@ -237,6 +253,7 @@ class CombatSession:
     def forget_fight(self):
         """Nothing carries from one fight to the next."""
         self.fight = self.previous = self.batch = None
+        self.cards_owed = None      # the last action of the fight owed a pile total that means nothing in the next fight (its first read waited 15 s for it)
         self.captured_round = None
         self.opening_checked = False
         self.client.picked_on_screen.clear()
@@ -246,7 +263,8 @@ class CombatSession:
     def leave(self, game_state : dict):
         """The game is not in a fight (any more): close the one that was, and expect the next to be set up in stages like any turn."""
         self.finish_fight(game_state)
-        if self.batch is not None and self.verify and self.batch["predicted"] is not None:
+        waiting_on_pick = self.batch is not None and self.batch.get("unpredictable") and game_state.get("decision") == "card_select"     # Abundance's pick screen is not the end of the fight
+        if self.batch is not None and self.verify and self.batch["predicted"] is not None and not waiting_on_pick:
             verify_combat_end(self.batch, game_state, self.log_path)
             self.checked += 1
         self.forget_fight()
@@ -267,6 +285,8 @@ class CombatSession:
 
         if kind == "pick" and previous is not None and previous.pending_choice is None and self.batch is not None \
                 and self.batch["predicted"] is not None and game_state.get("cards"):
+            if self.client.confirm_when_ready():
+                return None         # the sim's picks are all made: only the game's Confirm was late (a pick past the limit froze the game)
             before = dump(game_state)
             self.client.auto_pick(game_state)
             if not self.client.wait_for_change(before):
@@ -278,6 +298,8 @@ class CombatSession:
             # the sim knows what this pick is for; a pile screen has no fight data to load
             combat_state = CombatState.deepcopy(previous)
             combat_state.adopt_offer(game_state.get("cards") or [])     # options the sim drew at random (Seeker Strike)
+            if game_state["decision"] == "hand_select":
+                combat_state.adopt_hand(game_state.get("cards") or [])      # the hand the game drew, when the sim drew other cards
             return combat_state
         if kind == "pick" and game_state["decision"] != "hand_select":
             print("cannot read this card selection - pick it in the game")
@@ -292,10 +314,15 @@ class CombatSession:
         combat_state = CombatState.from_dict(game_state)
         combat_state.final_fight = is_final_fight(game_state, self.act3_boss_floors)
         report_unimplemented(game_state, self.log_path, self.reported_cards)
+        combat_state.adopt_lightning_channeled(game_state.get("hand"))
         combat_state.carry_turn_counters(self.previous)
         combat_state.carry_dampened_cards(self.previous)
         combat_state.carry_card_costs(self.previous)    # true costs under Brilliant Scarf's all-zero display
         combat_state.carry_known_top(self.previous)    # cards the agent put on top (Headbutt)
+        combat_state.carry_start_gold(self.previous)
+        combat_state.carry_spent_glam(self.previous)
+        combat_state.carry_revival_buffs(self.previous)
+        combat_state.carry_enemy_slots(self.previous)
         combat_state.carry_boss_state(self.previous)         # the form of a dead Test Subject
         combat_state.carry_combat_counters(self.previous)    # HP-loss events (Tear Asunder), Inferno plays
         if cards_look_locked(combat_state):
@@ -365,8 +392,9 @@ class CombatSession:
         batch["predicted"] = None if picking_more else self.previous
         batch["predicted_over"] = simulator.is_over
         batch["random_step"] = is_random_step(batch["before_sim"], self.previous, batch["actions"])
+        batch["random_target"] = batch["random_target"] or is_stampede_step(batch["before_sim"], batch["actions"])     # Stampede's random Attack: replayed until it matches
         batch["unpredictable"] = batch.get("unpredictable", False) or is_unpredictable_step(batch["before_sim"], batch["actions"])
-        if batch["predicted"] is not None:
+        if batch["predicted"] is not None and not batch["unpredictable"]:      # Havoc's unseen card: the sim's pile total is a guess
             p = batch["predicted"].player
             self.cards_owed = len(p.hand) + len(p.draw_pile) + len(p.discard_pile) + len(p.exhaust_pile)     # wait for every card to land
         return picking_more
@@ -376,6 +404,11 @@ class CombatSession:
         if action["action"] == "end_turn":
             self.ended = {"round": game_state.get("round"), "time": time.time()}
         self.client.act(action, game_state, picking_more)
+        if getattr(self.client, "pick_missed", False):
+            self.client.pick_missed = False
+            self.batch["unpredictable"] = True      # the game's screen did not have the card the sim picked (a pile only inferred): nothing to compare
+        if action["action"] == "use_potion":
+            time.sleep(POTION_SETTLE_SECONDS)       # a damage potion (Explosive Ampoule) lands after the potion has left the belt: the slot changing is not the end of it
         if action["action"] in ("play_card", "end_turn", "use_potion") and not self.client.wait_for_change(before):
             print("the game did not react to", action)
             log_mismatch(self.log_path, self.batch, self.client.get_state(), [f"the game ignored {action}, which the sim treats as legal"],

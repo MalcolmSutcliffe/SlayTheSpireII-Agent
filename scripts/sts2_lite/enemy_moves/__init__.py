@@ -6,6 +6,7 @@
   registry         MOVE_TABLES (monster -> table) and table_move_id (a game move id -> table key)
 
 Everything public is re-exported here, so `from sts2_lite.enemy_moves import MOVE_TABLES, Move, nibbit` works."""
+from __future__ import annotations
 from sts2_lite.enemy_moves.core import (TOUGH_ASCENSION, DEADLY_ASCENSION, Branch, Move, MoveTable, deadly, tough, escape)  # noqa: F401
 from sts2_lite.enemy_moves.spawns import (SPAWN_HP, SPAWN_MOVE, SPAWN_STATUS, SUMMONS)  # noqa: F401
 from sts2_lite.enemy_moves.act1_overgrowth import (nibbit, shrinker_beetle, fuzzy_wurm_crawler, leaf_slime_s, twig_slime_s, leaf_slime_m,

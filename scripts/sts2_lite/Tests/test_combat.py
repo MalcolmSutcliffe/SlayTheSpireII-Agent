@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 import itertools
 from sts2_lite.card import Card, CardId, CardType, TargetType

@@ -97,6 +97,18 @@ class UctParams:
 
 
 @dataclass(frozen=True)
+class NetParams:
+    """The network distilled from the search (agents/distill) guiding it. Off unless `model` names one (data/distill/models/NAME).
+    prior_weight: a move's UCT score gains prior_weight * (the exploration scale) * P(move) / (1 + its visits), P the net's policy over the node's moves;
+    prior_order: a node's unvisited moves are tried in the order of P (else the order the engine lists them);
+    value_mix: a leaf's rollout result r counts as (1 - value_mix) * r + value_mix * (the net's estimate of the search's mean reward there)."""
+    model : str | None = None
+    prior_weight : float = 0.0
+    prior_order : bool = False
+    value_mix : float = 0.0
+
+
+@dataclass(frozen=True)
 class ConfidenceParams:
     """When the search may stop on its own (MCTS._check_statistical_exit) and when the top moves count as tied (MCTS._pick_root_child)."""
     epsilon : float = 0.005
@@ -104,6 +116,8 @@ class ConfidenceParams:
     regret_min_visits : int = 150           # ... but not before the most visited move has this many visits: a rare loss that no rollout has met yet would make the estimates look surer than they are
     tie_min_visits : int = 30               # the top move needs this many visits before a tie is considered
     tie_visit_fraction : float = 0.5        # a tied move needs this share of the top move's visits: a thin estimate is within the margin by luck
+    dominance_share : float = 0.95          # stop when the most visited move has this share of the root's visits (0 = off): the tree has given up on the rest, and a rival
+    dominance_min_visits : int = 300        # ... with a handful of visits never gets enough to be ruled out by the tests above (the search ran to its limit); not before this many visits
 
 
 @dataclass(frozen=True)
@@ -125,6 +139,9 @@ class PotionParams:
     drink_when_dying : bool = True          # the pick is to end the turn and every rollout through it is lost: a held potion is drunk instead
     potion_z : float = 2.0                  # a potion move is only played when the paired check finds it ahead of every non-potion line by this many standard errors ...
     potion_min_gain_hp : float = 2.0        # ... and by at least this many HP (a share of the starting HP in reward units)
+    net_gate : bool = False                 # the gate reads the fight from the distilled net (NetParams.model) instead of the first search: its P(win) and HP at the end
+                                            # for this state with the potions taken out (the net learned fights in which the potions were drunk). A 100-sim first search
+                                            # read a full-HP act 1 elite as 38% to win (the net: 98%) and the agent drank its whole belt there
 
 
 @dataclass(frozen=True)
@@ -196,6 +213,7 @@ class SearchConfig:
     confidence : ConfidenceParams = field(default_factory=ConfidenceParams)
     potions : PotionParams = field(default_factory=PotionParams)
     heuristic : HeuristicParams = field(default_factory=HeuristicParams)
+    net : NetParams = field(default_factory=NetParams)
 
     def tuned(self, **values) -> SearchConfig:
         """A copy with the named fields changed. A name is a field of the config itself or of one of its groups (they never share one):
@@ -241,7 +259,7 @@ class SearchConfig:
 
 
 DEFAULT_CONFIG = SearchConfig()           # the shipped defaults, for reading (tests compare against them)
-GROUPS = {"reward" : RewardParams, "uct" : UctParams, "confidence" : ConfidenceParams, "heuristic" : HeuristicParams, "potions" : PotionParams}
+GROUPS = {"reward" : RewardParams, "uct" : UctParams, "confidence" : ConfidenceParams, "heuristic" : HeuristicParams, "potions" : PotionParams, "net" : NetParams}
 _OWN_FIELDS = {f.name for f in dataclasses.fields(SearchConfig)} - set(GROUPS)
 _FIELD_GROUP = {f.name : group for group, cls in GROUPS.items() for f in dataclasses.fields(cls)}
 

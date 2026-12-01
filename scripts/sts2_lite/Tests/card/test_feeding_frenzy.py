@@ -1,4 +1,5 @@
 """Feeding Frenzy (event card, 0 energy Skill): 5 (7 upgraded) Strength this turn."""
+from __future__ import annotations
 from sts2_lite.card import CardId, CardType, TargetType
 from sts2_lite.combat import CombatSimulator
 from sts2_lite.status import StatusId

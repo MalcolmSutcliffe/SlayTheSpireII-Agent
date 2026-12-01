@@ -12,6 +12,7 @@ the next search plans with what was drawn. Among the orders tied with the best, 
 prefer_info for the root moves. The replay does not plan for the draw, so its verdict on drawing first is a lower bound.
 
 Usage: OrderCheck(mcts).run(picked_root_child). The tree's line and the replay of a line come from the search (mcts)."""
+from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass, field

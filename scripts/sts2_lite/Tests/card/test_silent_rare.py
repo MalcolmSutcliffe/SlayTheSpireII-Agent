@@ -1,4 +1,5 @@
 """The Silent's Rare cards and their powers (values from the decompiled Models.Cards / Models.Powers)."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.card import Card, CardId, CardKeyword, CardType, EnchantmentId, TargetType

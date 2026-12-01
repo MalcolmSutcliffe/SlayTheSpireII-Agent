@@ -1,4 +1,5 @@
 """Benchmark harness. Run from scripts/: python -m pytest benchmarks/Tests"""
+from __future__ import annotations
 import json
 import math
 

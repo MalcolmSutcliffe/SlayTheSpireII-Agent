@@ -1,3 +1,4 @@
+from __future__ import annotations
 from agents.decision import EVENT, Decision, Option
 from agents.deck_eval.route_sim import WalkAgent
 from sts2_lite.campaign import screens
@@ -38,3 +39,34 @@ def test_the_event_screen_shows_lethal_and_max_hp_cost():
     run = RunState.from_player({"hp": 50, "max_hp": 80, "gold": 0, "relics": [], "potions": []}, [card_entry("STRIKE_IRONCLAD")])
     shown = screens.event_choice(run, "TRIAL", [EventOption("double_down", None, lethal=True), EventOption("decipher", None, max_hp_cost=24)])
     assert shown["options"][0]["lethal"] is True and shown["options"][1]["max_hp_cost"] == 24
+
+
+def test_a_later_event_page_is_walked_from_the_run_the_event_found():
+    """The walks of page k replay pages 0..k-1: they must start from the run before those pages, or their costs are paid twice."""
+    from types import SimpleNamespace
+    from agents.selfplay.run import SelfPlayAgent
+    seen = []
+
+    class FakeWalker:
+        def __init__(self, net, run_state, *a, **k):
+            seen.append(run_state.hp)
+        def values(self, ops):
+            import numpy as np
+            return np.zeros((1, len(ops), 3))
+    import agents.distill.walks as walks
+    agent = SelfPlayAgent.__new__(SelfPlayAgent)
+    agent.walk_event, agent.event_visit, agent.event_path = True, None, []
+    agent.shopper = SimpleNamespace(chooser=SimpleNamespace(net=None))
+    agent.smart = None
+    agent.sim = SimpleNamespace(run_state=SimpleNamespace(hp=50, act=2, floor=23), rooms=[1], fight_log=[], ancient_offer=(), events=[], run_seed=1)
+    opt = lambda key: SimpleNamespace(data={"text_key": f"SLIPPERY_BRIDGE.pages.INITIAL.options.{key}", "description": ""}, label=key)
+    decision = SimpleNamespace(state={"event_id": "SLIPPERY_BRIDGE"}, options=[opt("OVERCOME"), opt("HOLD_ON")])
+    orig = walks.Walker
+    walks.Walker = FakeWalker
+    try:
+        agent._get_event_decision(decision)
+        agent.sim.run_state = SimpleNamespace(hp=47, act=2, floor=23)    # the game took Hold On's 3 HP
+        agent._get_event_decision(decision)
+    finally:
+        walks.Walker = orig
+    assert seen == [50, 50]

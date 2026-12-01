@@ -1,4 +1,5 @@
 """Card rarity odds and card rewards (CardRarityOdds, CardFactory.CreateForReward). Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import random
 import re
 

@@ -4,3 +4,6 @@ numpy>=2.3          # the deck model fit (agents/deck_eval/deck_model.py, benchm
 click>=8.1          # the cli-anything-sts2 command line
 pytest>=9.0         # the tests
 pytest-xdist>=3.6   # the tests in parallel (pytest -n)
+# training the networks distilled from the MCTS only (the engine runs them with numpy); the CUDA build:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu130
+torch>=2.14

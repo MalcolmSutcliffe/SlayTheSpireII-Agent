@@ -1,4 +1,5 @@
 """The run verifier: it must stay quiet about a run the model itself plays, and catch each kind of difference a real run could show."""
+from __future__ import annotations
 import copy
 import json
 

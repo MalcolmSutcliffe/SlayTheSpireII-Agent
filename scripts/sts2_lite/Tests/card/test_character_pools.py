@@ -1,4 +1,5 @@
 """Combat card generation draws from the owner's Character.CardPool (CardFactory.FilterForCombat), and Splash from the other characters'."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.card import Card, CardId, CardType

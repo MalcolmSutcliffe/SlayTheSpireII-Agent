@@ -1,4 +1,5 @@
 """The Necrobinder: Osty, Doom, Souls, the character's cards, relics, potions and run setup."""
+from __future__ import annotations
 import re
 from pathlib import Path
 

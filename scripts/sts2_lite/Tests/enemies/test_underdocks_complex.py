@@ -1,5 +1,6 @@
 """Act 1 (Underdocks) monsters, phase 2: Gremlin Merc and its gremlins, Living Fog and Gas Bombs, Two-Tailed Rats, Terror Eel.
 Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import enemy as enemy_module

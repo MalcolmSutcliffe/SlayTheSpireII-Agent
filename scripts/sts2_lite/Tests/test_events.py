@@ -1,4 +1,5 @@
 """Run events: the numbers of each modelled event, the pages, and that a visit never touches the original run."""
+from __future__ import annotations
 import random
 
 import pytest
@@ -634,3 +635,20 @@ def test_dollys_mirror_can_copy_a_quest_card_and_the_thieving_hopper_cannot_take
     assert sum(c["id"] == "SPOILS_MAP" for c in run.deck) == 2
     quest = Card.from_dict(run.deck[-1])          # in a fight it is a dead Quest card; the hopper ranks it with Basic cards (ThievingHopper._stealPriorities)
     assert quest.type == CardType.Quest and CARD_RARITY[quest.card_id].name == "Quest"
+
+
+def test_slippery_bridge_takes_the_card_the_game_shows_on_that_page():
+    """Live: the game rolled the card; a replay told what the page shows removes that card (with its upgrade), on that page only."""
+    run = starter(extra=("POMMEL_STRIKE", "SHRUG_IT_OFF"))
+    run.deck.append(dict(card_entry("SHRUG_IT_OFF", True)))
+    shown = {"page": 1, "options": {"OVERCOME": "Shrug It Off+ is removed from your Deck.", "HOLD_ON": "Lose 4 HP."}}
+    for seed in range(20):
+        r = run.copy()
+        s = EventSession(EVENTS["SLIPPERY_BRIDGE"], r, random.Random(seed), shown=shown)
+        s.choose("hold_on")
+        assert r.deck[s.ctx.vars["lose"]]["id"] == "SHRUG_IT_OFF" and r.deck[s.ctx.vars["lose"]]["is_upgraded"]
+        s.choose("overcome")
+        assert sum(c["id"] == "SHRUG_IT_OFF" for c in r.deck) == 1 and not r.deck[-1].get("is_upgraded") is True
+    r = run.copy()
+    s = EventSession(EVENTS["SLIPPERY_BRIDGE"], r, random.Random(0), shown={"page": 0, "options": {"OVERCOME": "Defend is removed from your Deck."}})
+    assert r.deck[s.ctx.vars["lose"]]["id"] == "DEFEND_IRONCLAD"         # a Basic card when the game shows one, though the engine's first roll never is

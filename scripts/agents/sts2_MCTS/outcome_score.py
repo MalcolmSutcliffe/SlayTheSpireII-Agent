@@ -25,29 +25,33 @@ def growth_value(growths : dict, reward : RewardParams) -> float:
     prices = {"THE_SCYTHE" : reward.scythe_growth_hp, "GENETIC_ALGORITHM" : reward.genetic_algorithm_growth_hp, "GOOPY" : reward.goopy_growth_hp}
     return sum(prices.get(name, 0.0) * n for name, n in growths.items())
 
-def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, starting_max_hp : int, expected_total_hp : float, starting_gold : int = 0) -> float:
-    """The reward of the fight as it stands in `state`. `starting_hp`, `starting_max_hp` and `expected_total_hp` describe the fight's start."""
+def win_score(state : CombatState, reward : RewardParams, starting_hp : int, starting_max_hp : int, starting_gold : int = 0) -> float:
+    """The reward of winning the fight in `state` as it stands (the best a state that is not over yet can still be worth, HP rarely rising)."""
     current_hp = state.player.current_hp
     num_turns = state.turn_number
-    won = is_win(state)
     max_hp_delta = state.player.max_hp - starting_max_hp
-    # if won fight: outcome is best max hp with slight bias towards less turns
-    if won:
-        hp_score = reward.hp_weight * current_hp
-        if not state.final_fight:        # in the last fight a kept potion is of no use later: drinking one costs nothing
-            hp_score += sum(reward.potion_bonus.get(p.potion_id, reward.default_potion_bonus) for p in state.player.potions)
-            hp_score += reward.max_hp_scaling * max_hp_delta
-            if reward.gold_per_hp > 0:      # gold kept, won back or earned (Royalties pays when the fight is won) against what was stolen or spent; a card a Hopper carried off is gone
-                gold = state.player.gold + state.player.gold_returned + state.player.status_amount(StatusId.ROYALTIES) - starting_gold
-                hp_score += gold / reward.gold_per_hp - reward.stolen_card_hp * state.player.cards_stolen
-            # what the fight leaves in the deck: cards removed (Forbidden Grimoire), upgrades (Mad Science's Improvement), extra card rewards (The Hunt)
-            hp_score += (reward.card_removal_hp * state.player.status_amount(StatusId.FORBIDDEN_GRIMOIRE) + reward.card_upgrade_hp * state.player.status_amount(StatusId.IMPROVEMENT)
-                         + reward.card_reward_hp * state.player.status_amount(StatusId.THE_HUNT) + growth_value(state.player.permanent_growths, reward))
-            tail = state.player.relics.get(RelicId.LIZARD_TAIL)
-            if tail is not None and not tail.used:
-                hp_score += reward.lizard_tail_share * state.player.max_hp
-        hp_score += -reward.turn_cost * num_turns
-        return reward.win_base + hp_score / starting_hp         # linear in HP
+    hp_score = reward.hp_weight * current_hp
+    if not state.final_fight:        # in the last fight a kept potion is of no use later: drinking one costs nothing
+        hp_score += sum(reward.potion_bonus.get(p.potion_id, reward.default_potion_bonus) for p in state.player.potions)
+        hp_score += reward.max_hp_scaling * max_hp_delta
+        if reward.gold_per_hp > 0:      # gold kept, won back or earned (Royalties pays when the fight is won) against what was stolen or spent; a card a Hopper carried off is gone
+            gold = state.player.gold + state.player.gold_returned + state.player.status_amount(StatusId.ROYALTIES) - starting_gold
+            hp_score += gold / reward.gold_per_hp - reward.stolen_card_hp * state.player.cards_stolen
+        # what the fight leaves in the deck: cards removed (Forbidden Grimoire), upgrades (Mad Science's Improvement), extra card rewards (The Hunt)
+        hp_score += (reward.card_removal_hp * state.player.status_amount(StatusId.FORBIDDEN_GRIMOIRE) + reward.card_upgrade_hp * state.player.status_amount(StatusId.IMPROVEMENT)
+                     + reward.card_reward_hp * state.player.status_amount(StatusId.THE_HUNT) + growth_value(state.player.permanent_growths, reward))
+        tail = state.player.relics.get(RelicId.LIZARD_TAIL)
+        if tail is not None and not tail.used:
+            hp_score += reward.lizard_tail_share * state.player.max_hp
+    hp_score += -reward.turn_cost * num_turns
+    return reward.win_base + hp_score / starting_hp         # linear in HP
+
+def rate_outcome(state : CombatState, reward : RewardParams, starting_hp : int, starting_max_hp : int, expected_total_hp : float, starting_gold : int = 0) -> float:
+    """The reward of the fight as it stands in `state`. `starting_hp`, `starting_max_hp` and `expected_total_hp` describe the fight's start."""
+    if is_win(state):
+        return win_score(state, reward, starting_hp, starting_max_hp, starting_gold)
+    current_hp = state.player.current_hp
+    num_turns = state.turn_number
 
     # lost or unfinished: minimize the enemy HP that is left, with a small preference for lasting longer
     progress_left = enemy_progress_left(state, expected_total_hp)

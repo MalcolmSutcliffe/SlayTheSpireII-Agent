@@ -406,7 +406,8 @@ def _touch_of_insanity(combat, t):
     player = player_of(combat)
     def costs(card):
         star = card.star_cost if isinstance(card.star_cost, int) else 0
-        return (isinstance(card.energy_cost, int) and card.energy_cost > 0) or card.current_cost(player) > 0 or star > 0
+        cost = card.current_cost(player)
+        return (isinstance(card.energy_cost, int) and card.energy_cost > 0) or (isinstance(cost, int) and cost > 0) or star > 0
     options = [i for i, c in enumerate(player.hand) if costs(c)]
     if options:
         combat.request_choice("free_card", options, "hand")

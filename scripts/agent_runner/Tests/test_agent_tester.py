@@ -1,4 +1,5 @@
 """The agent_runner package (runner, combat session, game client, logs), driven by scripted game states instead of the bridge."""
+from __future__ import annotations
 import importlib
 import json
 import subprocess
@@ -254,6 +255,7 @@ def test_a_pick_the_sim_already_made_is_clicked_for_it(runner, monkeypatch):
         commands.run.append(("play",))
     monkeypatch.setattr(subprocess, "run", commands)
     client = fake_client(get_state, fake_act)
+    client.confirm_when_ready = lambda *a, **k: False       # the game never shows a Confirm: nothing to wait for
     monkeypatch.setattr(combat_session, "input", lambda *a: "", raising=False)
     class Armaments:
         calls = 0

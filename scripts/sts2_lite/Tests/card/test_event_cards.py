@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 import json
 from sts2_lite import rng

@@ -1,5 +1,6 @@
 """Information bonus: resolving a draw early, with plays still to make, earns a small bonus.
 Run from scripts/: python -m pytest agents/Tests"""
+from __future__ import annotations
 import math
 from unittest import mock
 

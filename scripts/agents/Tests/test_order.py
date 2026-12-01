@@ -1,4 +1,5 @@
 """The order of the turn's plain plays (sts2_MCTS._order_check). Run from scripts/: python -m pytest agents/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import rng
@@ -295,3 +296,15 @@ def test_orders_the_replays_cannot_tell_apart_go_to_the_one_with_the_most_damage
     tree.diffs = tie
     assert order_module.OrderCheck._choose([tree, other, worse]) is other
     assert order_module.OrderCheck._choose([tree, worse]) is tree
+
+
+def test_rage_is_played_before_the_attacks():
+    """Live A10 run 1, floor 15: Strike, Iron Wave, then Rage+ (its block came from no attack). Rage first: each attack after it gives block."""
+    rage = make_card(CardId.RAGE, "Rage", CardType.Skill, 0, TargetType.Self)
+    cs = make_state([strike(), strike(), rage], draw=[strike() for _ in range(6)])
+    cs.energy = cs.max_energy = 2
+    cs.enemies[0].current_hp = cs.enemies[0].max_hp = 60
+    mcts, first = tree_with_line(cs, [CardId.STRIKE_IRONCLAD, CardId.STRIKE_IRONCLAD, CardId.RAGE, "end_turn"])
+    result = mcts._order_check(first)
+    assert result["replaced"]
+    assert cs.player.hand[result["action"]["card_index"]].card_id == CardId.RAGE

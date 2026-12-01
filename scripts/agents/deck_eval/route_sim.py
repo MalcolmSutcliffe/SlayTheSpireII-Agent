@@ -43,7 +43,7 @@ from sts2_lite.status import StatusId
 from agents.base_agent import BaseAgent
 from agents.deck_eval.boss_spawner import BOSS_ACTS, normalize_boss_id
 from agents.deck_eval.config import DEFAULT, DeckEvalConfig
-from agents.deck_eval.cards import RARITY_RANK, SHOP_RELIC_POSITION, removal_rank, transform_rank
+from agents.deck_eval.cards import RARITY_RANK, SHOP_RELIC_POSITION, kept_extras, removal_rank, transform_rank
 from agents.deck_eval.elite_odds import ACT_IDS, elite_sequence
 from agents.deck_eval.future_cards import EXTRA_CARD_SHARE, fight_act, route_steps
 from agents.deck_eval.playout import RolloutError, play_out
@@ -109,6 +109,7 @@ class EventPlan:
     event_id : str
     path : list[str]
     option : str
+    shown : dict | None = None      # the game's current page (EventSession `shown`): what it rolled for the options, used instead of the engine's roll
 
 
 @dataclass
@@ -260,9 +261,9 @@ class WalkAgent(BaseAgent):
         picks = decision.options_named("select_card")
         confirm = decision.options_named("confirm_selection")
         if picks and not confirm and "remove" in str(decision.state.get("screen_type", "")).lower():
-            ranked = [(removal_rank(o.data), i, o) for i, o in enumerate(picks) if removal_rank(o.data) is not None]
+            ranked = [(removal_rank(o.data), kept_extras(o.data or {}), i, o) for i, o in enumerate(picks) if removal_rank(o.data) is not None]
             if ranked:
-                return min(ranked, key=lambda r: (r[0], r[1]))[2]
+                return min(ranked, key=lambda r: r[:3])[3]
         return super()._get_card_select_decision(decision)
 
 
@@ -398,7 +399,7 @@ class RouteSimulator(RunSimulator):
         if event is None:
             raise EventMismatch(plan.event_id)
         stream = self.game.stream("events")
-        session = EventSession(event, r, stream, PlanPicker(stream))
+        session = EventSession(event, r, stream, PlanPicker(stream), shown=plan.shown)
         for key in plan.path + [plan.option]:
             option = None if session.finished else find_event_option(session.options, key)
             if option is None:

@@ -1,4 +1,5 @@
 """Identical action culling in MCTS expansion. Run from scripts/."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import rng

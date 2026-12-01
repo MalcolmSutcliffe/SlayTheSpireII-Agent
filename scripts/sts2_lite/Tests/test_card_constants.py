@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sts2_lite.card.constants import CARD_ENERGY_COST_AND_TARGET
 from sts2_lite.card.tables import GENERATABLE_CARDS, COLORLESS_CARDS, ANCIENT_CARDS, EVENT_CARDS, TOKEN_CARDS, CARD_RARITY
 from sts2_lite.card.ids import CardId

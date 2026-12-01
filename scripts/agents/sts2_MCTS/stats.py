@@ -1,4 +1,5 @@
 """The statistical constants and the paired-difference helper that the root-move checks (MCTS, order_check) share."""
+from __future__ import annotations
 import math
 
 Z_SCORE = 2.33

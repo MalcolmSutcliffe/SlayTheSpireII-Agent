@@ -1,4 +1,5 @@
 """Potion cycling on the rewards screen: Fruit Juice is drunk, a full belt drinks Blood Potion / Fruit Juice first, else throws away its worst potion for a better one."""
+from __future__ import annotations
 from agents.decision import Decision, Option, REWARDS
 from agents.my_agent import MyAgent
 from agents.potion_cycle import cycle

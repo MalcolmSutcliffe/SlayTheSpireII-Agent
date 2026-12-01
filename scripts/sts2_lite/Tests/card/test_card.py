@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 import re
 from sts2_lite.card import Card, CardId, CardType, TargetType, CARD_RARITY, RARE_CARDS, CardRarity, CardKeyword, EnchantmentId, UPGRADE_COST_CHANGE

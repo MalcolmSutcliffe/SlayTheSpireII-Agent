@@ -6,6 +6,7 @@ replayed under the SAME scenarios (shuffle, random rolls) so that noise cancels 
 picked move only when it is ahead by PAIRED_Z standard errors of that paired difference.
 
 Usage: PairedCheck(mcts).run(picked_root_child). The tree's line and the replay of a line come from the search (mcts)."""
+from __future__ import annotations
 import math
 
 from sts2_lite import rng

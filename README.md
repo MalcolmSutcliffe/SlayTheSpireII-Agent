@@ -45,6 +45,27 @@ run simulator, fights played by the rollout policy, rewards / rest sites / shops
 - The rollout policy's fights are corrected towards what the MCTS would get with a table fitted by `python -m benchmarks.policy_fit fit --write`
   (`policy_correction.json`).
 
+## Running on PyPy
+
+The engine and the MCTS are pure Python, and PyPy runs them about 2x faster with the same results. Use it for the long CPU-bound jobs:
+self-play (`agents.selfplay.suite`, `label`, `evaluate`), paired fights (`agents.distill.pairs`), walks and the benchmarks.
+
+    ~/path/to/pypy3.11/bin/pypy3 -m venv .venv-pypy && .venv-pypy/bin/pip install -r requirements-pypy.txt
+    cd scripts && ../.venv-pypy/bin/python -m agents.selfplay.suite --out gen1 --runs 5000 --pilot mcts:100:big --workers 8 --batch 5
+
+- **Same results.** The test suite gives the same results as CPython. Self-play logs and the recorded training data (`STS2_DISTILL_DIR`) are byte-identical.
+  With the distilled net on, the chosen moves are the same, but searches can differ in the last bits: CPython 3.12+ `sum()` of floats is compensated and PyPy 3.11's is not.
+- **Speed** (measured 2026-11-30):
+  - The search alone: 2.2x faster, or 1.7x with the net.
+  - Whole self-play runs (`mcts:100:big`): about 2x once warm.
+- **Warm-up.** A fresh PyPy process runs at CPython speed for roughly its first 5 runs (about 2 minutes) while the JIT warms up; after 16 runs it is 1.4x ahead overall.
+  - A job pays off when each worker plays dozens of runs or more.
+  - For a short job, or `benchmarks.bench` (a fresh process per job, `maxtasksperchild=1`), CPython is as fast.
+- **Memory.** A PyPy worker uses about 3x the memory of a CPython one (about 310 MB against 95 MB).
+- **Training stays on CPython.** `agents.distill.train` and `accuracy` need torch, which has no PyPy build, so run them with `.venv`.
+- **numpy** is held below 2.5 in `requirements-pypy.txt`: 2.5 has no PyPy 3.11 build.
+- **Python version.** The code is written for 3.14. Every module starts with `from __future__ import annotations`, so it also runs on PyPy's 3.11. Keep that line in new files.
+
 ## known issues:
 
 # TODO :

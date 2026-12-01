@@ -1,4 +1,5 @@
 """Paired comparison of the root moves. Run from scripts/: python -m pytest agents/Tests"""
+from __future__ import annotations
 import math
 
 import pytest

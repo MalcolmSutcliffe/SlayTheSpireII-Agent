@@ -1,4 +1,5 @@
 """The ten cards Trash Heap hands out (event rarity; Clash, Dual Wield and Entrench are Ironclad's, the rest Silent's and Defect's)."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.card import Card, CardId, CardType, TargetType

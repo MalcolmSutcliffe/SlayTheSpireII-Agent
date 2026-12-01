@@ -1,4 +1,5 @@
 """Encounters: exact monster generation, the acts' room lists and fights built from an encounter id. Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import random
 
 import pytest

@@ -1,4 +1,5 @@
 """The comparable snapshot of a state (agents/verify.py) is built for any hand, also when logging a mismatch."""
+from __future__ import annotations
 from agents.verify import snapshot
 from sts2_lite.card.ids import CardId, CardType, EnchantmentId, TargetType
 from sts2_lite.Tests.card.test_card import make_card, make_state

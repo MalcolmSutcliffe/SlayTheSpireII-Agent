@@ -1,4 +1,5 @@
 """Statistical confidence exit of the search. Run from scripts/."""
+from __future__ import annotations
 import math
 
 import pytest

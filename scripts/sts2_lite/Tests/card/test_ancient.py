@@ -1,3 +1,4 @@
+from __future__ import annotations
 from sts2_lite.card import Card, CardId, CardType, INNATE_CARDS, TargetType
 from sts2_lite.combat import CombatSimulator
 from sts2_lite.status import StatusId

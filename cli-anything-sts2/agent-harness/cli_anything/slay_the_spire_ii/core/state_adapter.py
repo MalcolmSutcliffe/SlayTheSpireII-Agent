@@ -26,6 +26,8 @@ def _normalize_screen(raw_state: JsonDict) -> JsonDict:
         "act": run.get("act"),
         "floor": run.get("floor"),
         "ascension": run.get("ascension"),
+        "act_model": run.get("act_model") or None,
+        "boss": run.get("boss") or None,
     }
 
     if state_type in {"monster", "elite", "boss"}:

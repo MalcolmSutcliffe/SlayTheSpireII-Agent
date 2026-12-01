@@ -1,4 +1,5 @@
 """Knowledge Demon: the curse pick and the four curses' powers. Run from scripts/: python -m pytest sts2_lite"""
+from __future__ import annotations
 import json
 import pytest
 

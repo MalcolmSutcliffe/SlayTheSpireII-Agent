@@ -1,4 +1,5 @@
 """Act map generation and the "?" room odds."""
+from __future__ import annotations
 import random
 
 import pytest

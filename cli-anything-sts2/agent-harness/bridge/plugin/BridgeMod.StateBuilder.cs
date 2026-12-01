@@ -263,7 +263,11 @@ public static partial class BridgeMod
         {
             ["act"] = runState.CurrentActIndex + 1,
             ["floor"] = runState.TotalFloor,
-            ["ascension"] = runState.AscensionLevel
+            ["ascension"] = runState.AscensionLevel,
+            // the act's model and boss on every screen: the map is drawn before Neow, whose choice depends on it
+            ["act_model"] = SafeGetText(() => runState.Act.Id.Entry),
+            ["boss"] = SafeGetText(() => runState.Act.BossEncounter?.Id.Entry),
+            ["second_boss"] = SafeGetText(() => runState.Act.SecondBossEncounter?.Id.Entry)
         };
 
         return result;
@@ -1327,6 +1331,7 @@ public static partial class BridgeMod
                 ["description"] = SafeGetCardDescription(card, PileType.None),
                 ["rarity"] = card.Rarity.ToString(),
                 ["is_upgraded"] = card.IsUpgraded,
+                ["enchantment"] = BuildEnchantment(card),
                 ["keywords"] = BuildHoverTips(card.HoverTips)
             });
             index++;
@@ -1410,6 +1415,7 @@ public static partial class BridgeMod
                 ["description"] = SafeGetCardDescription(card, PileType.None),
                 ["rarity"] = card.Rarity.ToString(),
                 ["is_upgraded"] = card.IsUpgraded,
+                ["enchantment"] = BuildEnchantment(card),
                 ["keywords"] = BuildHoverTips(card.HoverTips)
             });
             index++;
@@ -1503,6 +1509,7 @@ public static partial class BridgeMod
                     ["description"] = SafeGetCardDescription(card, PileType.None),
                     ["rarity"] = card.Rarity.ToString(),
                     ["is_upgraded"] = card.IsUpgraded,
+                    ["enchantment"] = BuildEnchantment(card),
                     ["keywords"] = BuildHoverTips(card.HoverTips)
                 });
             }
@@ -1573,6 +1580,7 @@ public static partial class BridgeMod
                 ["description"] = SafeGetCardDescription(card, PileType.None),
                 ["rarity"] = card.Rarity.ToString(),
                 ["is_upgraded"] = card.IsUpgraded,
+                ["enchantment"] = BuildEnchantment(card),
                 ["keywords"] = BuildHoverTips(card.HoverTips)
             });
             index++;
@@ -1628,6 +1636,7 @@ public static partial class BridgeMod
                 ["cost"] = card.EnergyCost.CostsX ? "X" : card.EnergyCost.GetAmountToSpend().ToString(),
                 ["description"] = SafeGetCardDescription(card),
                 ["is_upgraded"] = card.IsUpgraded,
+                ["enchantment"] = BuildEnchantment(card),
                 ["keywords"] = BuildHoverTips(card.HoverTips)
             });
             index++;

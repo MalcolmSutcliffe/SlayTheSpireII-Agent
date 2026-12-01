@@ -35,6 +35,8 @@ public static partial class BridgeMod
     {
         try
         {
+            ApplyPatches();
+
             // Connect to main thread process frame for action execution
             var tree = (SceneTree)Engine.GetMainLoop();
             tree.Connect(SceneTree.SignalName.ProcessFrame, Callable.From(ProcessMainThreadQueue));

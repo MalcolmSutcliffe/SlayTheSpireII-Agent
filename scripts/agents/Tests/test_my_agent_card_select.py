@@ -1,4 +1,5 @@
 """MyAgent's card screens: which cards a removal, an enchantment and an upgrade take."""
+from __future__ import annotations
 from agents.decision import Decision, Option
 from agents.my_agent import MyAgent, enchant_score
 

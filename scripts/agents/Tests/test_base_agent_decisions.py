@@ -1,4 +1,5 @@
 """The default out-of-combat handlers of BaseAgent: they only keep the run moving."""
+from __future__ import annotations
 import random
 
 from agents.base_agent import BaseAgent

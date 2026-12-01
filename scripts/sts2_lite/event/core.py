@@ -197,11 +197,23 @@ class EventDef:
     acts : tuple[int, ...] = (1, 2, 3)  # acts the event can appear in (for the sim's own event draw)
 
 
+def shown_text(c : "Ctx", key : str) -> str | None:
+    """The text the game shows for option `key` on the page being made, when the session was given it (EventSession `shown`); None otherwise."""
+    shown = c.vars.get("shown") or {}
+    if shown.get("page") != c.vars.get("page"):
+        return None
+    plain = lambda name: str(name).lower().replace("_", "").replace(" ", "")
+    return next((t for k, t in (shown.get("options") or {}).items() if plain(k) == plain(key)), None)
+
+
 class EventSession:
     """One visit to an event: `options` is the page the player sees; `choose(key)` plays an option and moves to the next page."""
-    def __init__(self, event : EventDef, run : RunSnapshot, rng : random.Random, picker : CardPicker | None = None):
+    def __init__(self, event : EventDef, run : RunSnapshot, rng : random.Random, picker : CardPicker | None = None, shown : dict | None = None):
+        """`shown`: what the game shows on one page of this visit, {"page": n (0 = the first), "options": {option key: its text}}: an event that rolls what
+        a page offers (Slippery Bridge's card) takes the game's instead of its own roll (shown_text). ctx.vars["page"] is the page being made."""
         self.event, self.run = event, run
         self.ctx = Ctx(run, rng, picker or CardPicker(rng))
+        self.ctx.vars["page"], self.ctx.vars["shown"] = 0, shown or {}
         self.options : Page = event.start(self.ctx)
         self.finished = not self.options
         self.log : list[str] = []
@@ -214,6 +226,7 @@ class EventSession:
         if option.locked:
             raise ValueError(f"option {option.key!r} is locked")
         self.log.append(option.key)
+        self.ctx.vars["page"] += 1
         page = option.apply(self.ctx)
         self.options = page if page and all(isinstance(o, Option) for o in page) else []      # an option that returns anything but a page ends the event
         self.finished = not self.options or self.run.dead or self.run.pending_fight is not None

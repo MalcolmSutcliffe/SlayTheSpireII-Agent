@@ -1,4 +1,5 @@
 """Snapping Jaxfruit tests. Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.combat import CombatSimulator

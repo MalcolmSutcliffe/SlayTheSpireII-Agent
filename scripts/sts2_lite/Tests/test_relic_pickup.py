@@ -1,4 +1,5 @@
 """The relic grab bag and what a relic does on pickup."""
+from __future__ import annotations
 import random
 
 from sts2_lite.event import CardPicker, card_entry

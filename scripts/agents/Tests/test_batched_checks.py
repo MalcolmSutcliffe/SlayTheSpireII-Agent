@@ -1,5 +1,6 @@
 """The paired and order checks replay their scenarios in batches (SearchConfig.paired_batch) and stop replaying a line once it is settled
 (stats.settled). Run from scripts/: python -m pytest agents/Tests/test_batched_checks.py"""
+from __future__ import annotations
 import pytest
 
 from agents.sts2_MCTS.paired_check import PairedCheck

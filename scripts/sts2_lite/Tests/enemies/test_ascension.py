@@ -1,6 +1,7 @@
 """Ascension 8 (Tough Enemies: more HP and block) and 9 (Deadly Enemies: more damage and Strength), checked against the decompiled
 monsters. Every `X => AscensionHelper.GetValueIfAscension(level, ascended, base)` of a damage / block / hits property is matched to the move
 of that name in the sim's table. Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import os
 import re
 from pathlib import Path

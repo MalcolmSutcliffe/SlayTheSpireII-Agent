@@ -3,6 +3,7 @@
 There is one active generator at a time. By default it is the *search* generator: what the agent's own look-ahead (MCTS, the deck evaluator) uses to
 guess at things it cannot see. The sandbox swaps in one of the *game's* streams (`sts2_lite.run.GameRng`) with `use` while it resolves what really
 happens, so the two never share a sequence and the agent cannot replay or correlate the game's outcomes."""
+from __future__ import annotations
 import random
 from contextlib import contextmanager
 

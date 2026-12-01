@@ -1,4 +1,5 @@
 """The merchant: stock, prices, purchases, card removal."""
+from __future__ import annotations
 from sts2_lite import rng
 from sts2_lite.campaign import RunSimulator
 from sts2_lite.campaign.shop import Shop

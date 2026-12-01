@@ -1,5 +1,6 @@
 """Act 3 (Glory) monsters, phase 2: Living Shield + Turret Operator, Devoted Sculptor, Owl Magistrate, Fabricator and its bots.
 Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import enemy as enemy_module

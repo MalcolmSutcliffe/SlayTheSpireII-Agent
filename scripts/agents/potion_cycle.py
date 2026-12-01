@@ -35,6 +35,10 @@ def _discard(entry : dict) -> Option:
 def held(decision : Decision) -> list[dict]:
     return [p for p in decision.player.get("potions") or [] if p and p.get("slot") is not None]
 
+def drink_at_once(decision : Decision) -> Option | None:
+    """Fruit Juice held: drink it."""
+    return next((_drink(p) for p in held(decision) if potion_of(p) in DRINK_AT_ONCE), None)
+
 def cycle(decision : Decision) -> Option | None:
     """The potion action to take on this rewards screen (drink, or throw away), or None to go on with the rewards."""
     belt = held(decision)

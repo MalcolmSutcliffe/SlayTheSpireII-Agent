@@ -1,4 +1,5 @@
 """The deck model (agents/deck_eval/deck_model.py) and the sweep's data helpers (benchmarks/deck_sweep.py)."""
+from __future__ import annotations
 import random
 
 import numpy as np

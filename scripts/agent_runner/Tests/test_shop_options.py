@@ -1,3 +1,4 @@
+from __future__ import annotations
 from agent_runner.decision_builders import shop_options
 
 

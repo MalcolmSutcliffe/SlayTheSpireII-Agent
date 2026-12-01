@@ -1,3 +1,4 @@
+from __future__ import annotations
 import re
 
 from sts2_lite.combat import CombatState, CombatSimulator

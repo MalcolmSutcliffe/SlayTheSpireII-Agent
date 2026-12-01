@@ -1,4 +1,5 @@
 """RunState and the game / search random sources."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import rng

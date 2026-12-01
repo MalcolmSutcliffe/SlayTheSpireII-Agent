@@ -1,6 +1,7 @@
 """Quick runs by default: the tests that took a second or more are marked `slow` and skipped (see pytest.ini); run them with `pytest -m slow` (or `-m ""` for everything).
 
 The list is by "file::test name" and came from `pytest --durations=0 --durations-min=1.0`; add a test here, or give it `@pytest.mark.slow`, when it turns out to be heavy."""
+from __future__ import annotations
 import pytest
 
 SLOW = {

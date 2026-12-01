@@ -2,6 +2,7 @@
 RunManager polls the game and routes each state: a fight goes to the CombatSession, a screen the agent decides on (map, rewards, rest site,
 shop, event, card or relic pick, treasure) becomes a Decision with its legal options, the agent picks one, and the executor sends it.
 Anything else (loading, the main menu, game over) is only waited out."""
+from __future__ import annotations
 import os
 import time
 from pathlib import Path
@@ -90,6 +91,10 @@ class RunManager:
         """One pass: read the game and, when it is the agent's turn to act, decide and act. Returns early to read the game again."""
         game_state = self.client.get_state()
         self.report_unknowns(game_state)
+        if game_state.get("decision") == "overlay" and (game_state.get("overlay") or {}).get("screen_type") == "NCrystalSphereScreen":
+            print(f"crystal sphere: {self.client.post('crystal_sphere_step').get('message')}")      # the minigame has no decision (the state is a "status"): uncover cells at random, then proceed
+            time.sleep(1.0)
+            return
         kind = self.combat.kind_of(game_state)
         if kind == "away":
             self.away(game_state)
@@ -194,6 +199,11 @@ class RunManager:
             self.rested_at = (self.run_state.act, self.run_state.floor)
         execute(self.client, option.action)
         if not self.client.wait_for_change(screen):
+            key = dump(option.action)
+            if option.action["action"] == "confirm_selection":
+                execute(self.client, option.action)
+                if self.client.wait_for_change(screen):
+                    return          # a multi-card pick (Kifuda's 3 enchants) shows a preview that the state does not reflect: the confirm of that preview is the same action, once more
             if option.action["action"] != "advance_dialogue":       # a dialogue's next line may leave the state as it was (an older bridge): worth sending again
-                tried.add(dump(option.action))
+                tried.add(key)
             print(f"the game did not react to {option.label!r}")

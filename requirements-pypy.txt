@@ -1,0 +1,7 @@
+# The PyPy environment for the CPU-bound jobs: self-play (agents.selfplay.suite / label / evaluate), paired fights (agents.distill.pairs), benchmarks.
+# About 2x faster than CPython on the engine and the MCTS (1.7x with the distilled net), same results; see README "Running on PyPy".
+#   ~/path/to/pypy3.11/bin/pypy3 -m venv .venv-pypy && .venv-pypy/bin/pip install -r requirements-pypy.txt
+# Training (agents.distill.train, accuracy) needs torch, which has no PyPy build: run it with the CPython .venv.
+numpy>=2.3,<2.5      # 2.4 is the last numpy with PyPy 3.11 builds; the net gives the same moves as under the CPython .venv's numpy
+pytest>=9.0
+pytest-xdist>=3.6

@@ -1,3 +1,4 @@
+from __future__ import annotations
 import copy
 import dataclasses
 import json
@@ -28,6 +29,8 @@ class sts2_Node:
     hp_sum : float
     depth :int = 0
     is_chance_node : bool
+    prior : float = 0.0         # the distilled network's policy for this move (NetParams); 0 without a network
+    net_value : float | None = None     # the network's estimate of the search's mean reward from this node's state (NetParams.value_mix)
 
     def __init__(self, parent : sts2_Node, action=None):
         self.parent = parent
@@ -67,6 +70,9 @@ class sts2_ChanceNode(sts2_Node):
         self.pre_state = pre_state
         self.outcomes = {}
         self.outcome_counts = {}
+
+_NETS : dict = {}          # the distilled networks loaded so far, by name (NetParams.model)
+
 
 class sts2_MCTS:
     _root_node : sts2_DeterministicNode = None
@@ -108,6 +114,7 @@ class sts2_MCTS:
         # a new fight starts with the gate closed
         if self._is_new_fight(combat_state):
             self._latch = None
+            self._fight_hp = combat_state.player.current_hp       # the HP the fight started with: the net gate counts the HP lost so far
         self._potions_on = self._potions_allowed(combat_state, gate)
 
         # check if can reroot tree at a saved state (a tree built with the other potion setting is not kept: its moves differ)
@@ -136,6 +143,9 @@ class sts2_MCTS:
         gate_info = None
         if gate.gated and not self._potions_on and combat_state.player.potions:
             gate_info = self._gate_verdict(gate)
+            if gate.net_gate and self._net() is not None:
+                rollout_verdict, gate_info = gate_info, self._net_gate_verdict(combat_state, gate)
+                gate_info["rollout"] = {k: rollout_verdict[k] for k in ("open", "p_win", "hp_loss")}
             gate_info["first_search_sims"] = self._num_sims
             gate_info["first_search_time"] = time.perf_counter() - search_started
             if gate_info["open"]:
@@ -324,6 +334,21 @@ class sts2_MCTS:
         hp_loss = self._starting_hp - top.hp_sum / visits
         limit = gate.hp_loss_fraction * self._root_node.state.player.max_hp
         return {"open" : p_win < gate.win_threshold or hp_loss > limit, "p_win" : p_win, "hp_loss" : hp_loss, "hp_loss_limit" : limit, "visits" : top.visits}
+
+    def _net_gate_verdict(self, state : CombatState, gate : PotionParams) -> dict:
+        """_gate_verdict from the distilled net instead of the first search: its forecast for `state` with no potion held (P(win), the HP it ends on
+        when won), the same thresholds. The HP loss counts from the HP the fight started with (HP already lost counts), a loss as all of it, and the HP
+        it ends on is at most the HP held now (the net, trained on fights with potions, can forecast more)."""
+        import numpy as np
+        from agents.distill.encode import encode_state
+        bare = CombatState.deepcopy(state)
+        bare.player.potions = []
+        net = self._net()
+        p_win, _, hp_end = net.value(net.embed(*encode_state(bare)), self._net_scale())
+        p_win, hp_end = float(np.clip(p_win, 0.0, 1.0)), float(np.clip(hp_end, 0.0, state.player.current_hp))
+        hp_loss = getattr(self, "_fight_hp", self._starting_hp) - p_win * hp_end
+        limit = gate.hp_loss_fraction * state.player.max_hp
+        return {"open" : p_win < gate.win_threshold or hp_loss > limit, "p_win" : p_win, "hp_loss" : hp_loss, "hp_loss_limit" : limit, "net" : True}
 
     def _reward_params(self) -> RewardParams:
         """The reward of the config being searched. Gated, a potion is no longer priced in HP: each one kept is worth `kept_potion_bonus`."""
@@ -575,8 +600,10 @@ class sts2_MCTS:
                 # if node has not yet been expanded, expand it
                 if not node.is_expanded:
                     expand_node(node, self._table, self._potions_on)
+                    if self._net() is not None:
+                        self._set_priors(node)
                 # if node has unvisited child, return that
-                leaf = get_unvisited_child(node)
+                leaf = self._unvisited_child(node)
                 if leaf is not None:
                     path.append(leaf)
                     if leaf.is_chance_node:
@@ -640,7 +667,54 @@ class sts2_MCTS:
         self._last_won = outcome_score.is_win(c.combat_state)
         self._last_hp = c.combat_state.player.current_hp if self._last_won else 0.0
         outcome = self._rate_outcome(c.combat_state)
+        mix = self._search_config.net.value_mix
+        if mix > 0.0 and not getattr(node, "is_terminal", True) and self._net() is not None:
+            outcome = (1.0 - mix) * outcome + mix * self._node_value(node)
         return outcome
+
+    ### The distilled network (NetParams, agents/distill): a prior over a node's moves and an estimate of a leaf's value
+
+    def _net(self):
+        name = self._search_config.net.model
+        if name is None:
+            return None
+        if name not in _NETS:
+            from agents.distill.net import NumpyNet
+            _NETS[name] = NumpyNet.load(name)
+        return _NETS[name]
+
+    def _embed(self, node : sts2_DeterministicNode):
+        from agents.distill.encode import encode_state
+        return self._net().embed(*encode_state(node.state))
+
+    def _set_priors(self, node : sts2_DeterministicNode):
+        """The network's policy over the moves of `node` (just expanded), kept on its children."""
+        if not node.children:
+            return
+        import numpy as np
+        from agents.distill.encode import encode_action
+        net, h = self._net(), self._embed(node)
+        p = net.policy(h, np.stack([encode_action(node.state, c.action) for c in node.children]))
+        for child, prior in zip(node.children, p):
+            child.prior = float(prior)
+        if node.net_value is None:
+            node.net_value = net.value(h, self._net_scale())[1]
+
+    def _net_scale(self):
+        import numpy as np
+        return np.array([self._starting_hp, self._starting_max_hp, self._expected_total_hp], np.float32)
+
+    def _node_value(self, node : sts2_DeterministicNode) -> float:
+        """The net's estimate of the search's reward from `node`, capped at winning now: a state that is not over is worth no more than ending it
+        with the HP it has (uncapped, the net rated some mid-fight states above that, and the search stopped finishing fights)."""
+        if node.net_value is None:
+            node.net_value = self._net().value(self._embed(node), self._net_scale())[1]
+        return min(node.net_value, outcome_score.win_score(node.state, self._reward_params(), self._starting_hp, self._starting_max_hp, self._starting_gold))
+
+    def _unvisited_child(self, node : sts2_Node):
+        if not self._search_config.net.prior_order or self._net() is None:
+            return get_unvisited_child(node)
+        return max((c for c in node.children if c.visits == 0), key=lambda c: c.prior, default=None)
 
     def _rate_outcome(self, combat_state : CombatState) -> float:
         """See outcome_score.py."""
@@ -656,7 +730,11 @@ class sts2_MCTS:
             parent = node.parent
         if node.visits == 0:
             return 0
-        return node.total_reward/node.visits + self._search_config.exploration*self._exploration_scale()*math.sqrt(math.log(max(1, parent.visits))/node.visits)
+        score = node.total_reward/node.visits + self._search_config.exploration*self._exploration_scale()*math.sqrt(math.log(max(1, parent.visits))/node.visits)
+        weight = self._search_config.net.prior_weight
+        if weight > 0.0:        # progressive bias: the network's prior, fading as the move is visited
+            score += weight * self._exploration_scale() * node.prior / (1 + node.visits)
+        return score
 
     def _exploration_scale(self) -> float:
         """How wide the rewards are, as UCT's exploration term needs it: a fixed exploration_scale if one is set, else sized from the
@@ -692,6 +770,9 @@ class sts2_MCTS:
         # ensure enough visits have been made
         if node_a.visits <= 30:
             return None
+        conf = self._search_config.confidence
+        if conf.dominance_share > 0 and node_a.visits >= conf.dominance_min_visits and node_a.visits >= conf.dominance_share * sum(c.visits for c in self._root_node.children):
+            return "DOMINANT"
         if node_b.visits <= 30:
             # the rivals were given up on early (the tree stopped visiting what it rates far below): the leader is the answer when it is ahead of
             # every one of them by Z_SCORE standard errors, a rival with few visits taking the leader's own variance

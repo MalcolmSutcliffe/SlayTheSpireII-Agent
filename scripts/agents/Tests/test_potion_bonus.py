@@ -2,6 +2,7 @@
 used. The scenarios below must hold either way; the old priced mode (`gated=False`: a kept potion is worth `potion_bonus` HP) is still
 checked at the end.
 Run from scripts/: python -m pytest agents/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import rng

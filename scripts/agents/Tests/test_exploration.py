@@ -2,6 +2,7 @@
 Before any win the rewards are losses within -1..0, so the term is small and the moves can be told apart by enemy HP; once a win
 has been found they span ~21 points and the term is what a fixed scale of that size gave.
 Run from scripts/: python -m pytest agents/Tests/test_exploration.py"""
+from __future__ import annotations
 import math
 
 import pytest

@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 from sts2_lite.card import Card, CardId, CardType, CardKeyword, CURSE_CARDS, GENERATED_CARDS, ETERNAL_CARDS
 from sts2_lite.combat import CombatSimulator

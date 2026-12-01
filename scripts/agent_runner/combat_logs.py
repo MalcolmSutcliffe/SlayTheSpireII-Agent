@@ -1,5 +1,6 @@
 """What a combat run writes down: the decision log, one summary line per fight, the turn-start captures, saved states and engine mismatches.
 Plain functions over game states and records; nothing here talks to the game."""
+from __future__ import annotations
 import functools
 import json
 import re

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # Combat hooks: the events that status and relic handlers subscribe to (see STATUS_HANDLERS). Event rooms live in sts2_lite/event.
 from enum import Enum, auto
 

@@ -1,5 +1,6 @@
 """state_key: equal for transposed play orders, different for anything that changes the fight.
 Run from scripts/: python -m pytest sts2_lite/Tests/test_state_key.py"""
+from __future__ import annotations
 import itertools
 import json
 from pathlib import Path

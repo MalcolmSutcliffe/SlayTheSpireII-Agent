@@ -1,5 +1,6 @@
 """Act 1 (Underdocks) monsters, phase 1: the cultists, Corpse Slug, Sewer Clam, Sludge Spinner, Seapunk, Fossil Stalker,
 Toadpole, Haunted Ship and Skulking Colony. Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import enemy as enemy_module

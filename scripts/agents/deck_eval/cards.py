@@ -5,6 +5,11 @@ RARITY_RANK = {"Rare": 3, "Uncommon": 2, "Common": 1}       # anything else (Bas
 SHOP_RELIC_POSITION = 2     # a shop lists its own relic 3rd: the shop chooser judges it like the others, the walks' stand-in shopper (route_sim.WalkAgent) never buys it
 
 
+def kept_extras(card : dict) -> int:
+    """What a copy would lose if removed: an enchantment, an upgrade. Of two copies of a card to remove, the one with fewer goes."""
+    return int(bool(card.get("enchantment"))) + int(bool(card.get("is_upgraded")))
+
+
 def removal_rank(card : dict) -> int | None:
     """0 curse, 1 Strike, 2 Defend; None for a card the agent keeps (or cannot remove)."""
     if card.get("removable") is False:

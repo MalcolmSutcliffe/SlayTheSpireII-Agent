@@ -90,6 +90,10 @@ def make_chooser(name : str, seed : int | str = 0) -> CardChooser:
         from agents.strategy.card_chooser import StrengthChooser, load_strength
         path, _, margin = name[len("strength:"):].partition(":")
         return StrengthChooser(load_strength(path), float(margin) if margin else 0.0)
+    if name.startswith("net:"):             # the distilled net (distill/card_net.py): net:MODEL[:FUTURE[:MARGIN]], e.g. net:n4:1
+        from agents.distill.card_net import NetChooser
+        model, *rest = name[len("net:"):].split(":")
+        return NetChooser(model, float(rest[0]) if rest and rest[0] else 1.0, float(rest[1]) if len(rest) > 1 else 0.0)
     if name.startswith("model:"):
         from agents.selfplay.value_model import ModelChooser
         path, _, floor = name[len("model:"):].partition(":")

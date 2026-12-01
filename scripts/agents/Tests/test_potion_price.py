@@ -1,3 +1,4 @@
+from __future__ import annotations
 from agents.strategy.potion_price import POTION_BOSS_HP, potion_price
 
 

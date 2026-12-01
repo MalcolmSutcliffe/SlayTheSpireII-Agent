@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 from sts2_lite.card import Card, CardId, CardType, TargetType, GENERATABLE_CARDS, INFERNAL_BLADE_POOL, STOKE_POOL, GET_CARD_FUNCTION, STRIKE_CARDS
 from sts2_lite.combat import CombatSimulator, CombatState, IllegalActionError

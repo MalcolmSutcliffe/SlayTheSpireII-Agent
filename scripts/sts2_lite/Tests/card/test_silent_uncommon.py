@@ -1,4 +1,5 @@
 """The Silent's Uncommon cards and the powers they apply (values from the decompiled Models.Cards / Models.Powers)."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.card import Card, CardId, CardKeyword, CardType

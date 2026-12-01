@@ -1,5 +1,6 @@
 """Pillage draws until a non-Attack or a full hand; under Hellraiser a drawn Strike plays itself and leaves the hand, so against an enemy that cannot die
 the game's loop never ends. The engine stops it after PILLAGE_MAX_DRAWS draws."""
+from __future__ import annotations
 from types import SimpleNamespace
 
 from sts2_lite.card.ids import CardType

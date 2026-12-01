@@ -1,4 +1,5 @@
 """Loads saved bridge states: data/enemies/<act>/<enemy>/<name>.json"""
+from __future__ import annotations
 import json
 
 from data_paths import ENEMIES

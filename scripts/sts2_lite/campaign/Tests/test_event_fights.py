@@ -1,4 +1,5 @@
 """Events that start a fight: the fight is played by the simulator, its rewards come on top of the encounter's, and the Battleworn Dummy has a turn limit."""
+from __future__ import annotations
 import pytest
 
 from agent_runner.decision_builders import build_decision

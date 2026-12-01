@@ -1,5 +1,6 @@
 """Act 2 (Hive) monsters with simple move sets: Bowlbugs, Chomper, Spiny Toad, Myte, The Obscura and Parafright.
 Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import enemy as enemy_module

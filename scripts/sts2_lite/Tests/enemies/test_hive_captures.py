@@ -1,4 +1,5 @@
 """Act 2 states captured from the game (data/enemies/act2_hive). Run from scripts/: python -m pytest sts2_lite/Tests"""
+from __future__ import annotations
 import pytest
 
 from sts2_lite import enemy as enemy_module

@@ -1,4 +1,5 @@
 """The Regent: Stars, star-cost cards, Forge and the Sovereign Blade, the character's run setup and pools."""
+from __future__ import annotations
 import random
 
 import pytest

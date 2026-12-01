@@ -1,4 +1,5 @@
 """Sloth (SlothPower): a card counts before it does anything, and an auto-play (Cascade) is held back by it like any other play."""
+from __future__ import annotations
 import pytest
 
 from sts2_lite.card import CardId, CardType, TargetType

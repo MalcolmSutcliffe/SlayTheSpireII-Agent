@@ -1,3 +1,4 @@
+from __future__ import annotations
 from agents.selfplay.evaluate import mean_se, report
 
 
